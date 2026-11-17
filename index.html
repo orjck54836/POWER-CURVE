@@ -93,7 +93,7 @@ input.txt, select.txt { width:100%; background:var(--bg); color:var(--line); bor
 .board-row { display:grid; grid-template-columns:28px 40px 1fr auto; gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed #3a4a9a; }
 .board-row.me { background:rgba(248,208,48,.08); }
 
-.arena { justify-content:space-between; padding:0 6%; height:170px; align-items:flex-end; }
+.arena { justify-content:space-between; padding:0 6%; height:136px; align-items:flex-end; }
 .fighter { position:relative; }
 .fighter.swing { animation:swing .32s steps(6); }
 @keyframes swing { 0% { transform:none; } 35% { transform:translate(70px,-14px) rotate(-12deg); } 55% { transform:translate(80px,0) rotate(18deg); } 100% { transform:none; } }
@@ -115,6 +115,19 @@ input.txt, select.txt { width:100%; background:var(--bg); color:var(--line); bor
 .restbadge { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; z-index:30; background:var(--w2); color:var(--line); border:2px solid var(--line);
   border-radius:6px; font:inherit; font-size:14px; padding:6px 10px; cursor:pointer; }
 .restbadge b { color:var(--gold); font-weight:400; }
+.restbadge.btl { left:10px; right:auto; border-color:var(--gold); max-width:52vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.hasbadge { padding-top:calc(54px + env(safe-area-inset-top)); }
+.step.sm button { min-width:34px; height:36px; font-size:13px; padding:0 2px; }
+.step.sm .wIn { width:82px; font-size:22px; }
+.prevhint { display:block; width:100%; text-align:left; background:var(--w2); color:var(--line); border:2px dashed var(--gold); border-radius:6px;
+  font:inherit; font-size:15px; padding:6px 8px; margin:0 0 8px; cursor:pointer; }
+.prevhint small { display:block; font-size:12px; color:var(--gold); }
+.cmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.cmp-h { font-size:12px; color:var(--dim); border-bottom:1px solid #3a4a9a; padding-bottom:2px; margin-bottom:3px; }
+.cmp-r { font-size:14px; padding:2px 0; }
+.cmp-r.now { color:var(--gold); }
+.cmp > div:last-child .cmp-r { cursor:pointer; }
+.cmp > div:last-child .cmp-r:hover { background:rgba(255,255,255,.07); }
 
 .arm-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
 .arm-item { background:var(--w2); border:2px solid #3a4a9a; border-radius:6px; color:var(--line); font:inherit; font-size:13px; padding:6px 2px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:104px; }
@@ -153,6 +166,7 @@ input.txt, select.txt { width:100%; background:var(--bg); color:var(--line); bor
 <div class="app" id="screen"></div>
 <nav class="menu"><div class="win"><div class="cmds" id="menu"></div></div></nav>
 <button class="restbadge" id="restBadge" hidden onclick="screen='battle';render()">休息中 <b>0:00</b></button>
+<button class="restbadge btl" id="btlBadge" hidden onclick="screen='battle';render();window.scrollTo(0,0)">⚔ 戰鬥中</button>
 <div class="modal" id="modal" hidden><div class="win" id="modalWin"></div></div>
 <script>
 // ================= 核心資料與計算（與原版相同，資料完全相容） =================
@@ -529,10 +543,8 @@ function renderMenu() {
   $('menu').innerHTML = MENU.map(([k,l]) => `<button class="cmd${screen===k?' sel':''}" data-go="${k}">${l}</button>`).join('');
 }
 $('menu').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return;
-  if (B.active && B.reps && b.dataset.go !== 'battle' && !confirm('這一組還沒按「結束這一組」，離開會放棄已揮的次數。確定？')) return;
-  if (B.active && b.dataset.go !== 'battle') { B.reps = 0; B.dmg = 0; }
   screen = b.dataset.go; SFX.cursor(); render(); window.scrollTo(0,0); });
-function render() { renderMenu(); ({status:renderStatus, battle:renderBattleSelect, log:renderLog, map:renderMap, intel:renderIntel, board:renderBoard})[screen](); }
+function render() { renderMenu(); ({status:renderStatus, battle:renderBattleSelect, log:renderLog, map:renderMap, intel:renderIntel, board:renderBoard})[screen](); drawBtlBadge(); }
 // ================= 狀態畫面 =================
 function renderStatus() {
   const s = rpgState();
@@ -594,7 +606,8 @@ function renderBattleSelect() {
   const opt = (cat, key, label, sk) => {
     const p = lastCard(cat, key, today);
     const t = entries.find(c => c.date===today && c.category===cat && (cat==='main'?c.lift===key:c.exerciseName===key));
-    const sub = t ? `今天已造成 ${fmtNum(cardVolume(t))} 傷害` : p ? `HP ${fmtNum(cardVolume(p))}・上次 ${p.date.slice(5)}` : '初次遭遇';
+    const brief = c => c.rows.map(r=>`${r.weight}×${r.reps}${r.sets>1?'×'+r.sets:''}`).join('、');
+    const sub = t ? `今天已 ${t.rows.length} 組：${brief(t)}` : p ? `上次 ${p.date.slice(5)}：${brief(p)}` : '初次遭遇';
     return `<button class="cmd" style="display:flex;gap:10px;align-items:center" data-cat="${cat}" data-key="${esc(key)}">${sprite(sk,40)}<span>${esc(label)}<small>${sub}</small></span></button>`;
   };
   const accs = {};
@@ -625,53 +638,99 @@ function startBattle(cat, key) {
     dealt: t ? Math.round(cardVolume(t)) : 0,
     topPrev: prev ? Math.max(...prev.rows.map(r=>r.weight)) : 0,
     w: lastRow ? lastRow.weight : 20, rpe: lastRow && lastRow.rpe!=null ? lastRow.rpe : '',
-    reps:0, sets:1, dmg:0, fatigue:0, lastMsg:'' });
+    reps:0, sets:1, fatigue:0, lastMsg:'' });
   B.won = B.dealt >= B.hpMax;
   screen = 'battle'; beep([392,370,349,330],'square',.07);
   render();
   say([`${B.name} 出現了！`, prev ? `上次留下的血量是 ${fmtNum(B.hpMax)}。` : '這是第一次交手。']);
 }
-const hpLeft = () => Math.max(0, B.hpMax - B.dealt - B.dmg*(B.sets||1));
+const curDmg = () => Math.round(B.w) * B.reps;
+const hpLeft = () => Math.max(0, B.hpMax - B.dealt - curDmg()*(B.sets||1));
 const setsDone = () => { const t = todayCardOf(B.cat, B.key); return t ? t.rows.reduce((a,r)=>a+r.sets,0) : 0; };
+const fmtRow = r => `${r.weight}kg × ${r.reps}${r.sets>1?' × '+r.sets+'組':''}${r.rpe!=null?' @'+r.rpe:''}`;
+const setLabel = () => `${B.w}kg × ${B.reps}${B.sets>1?' × '+B.sets+'組':''}${B.rpe!==''?' @'+B.rpe:''}`;
+// 這一組對應「上次同一組」的紀錄，用來並排比較
+function prevRows() { const p = lastCard(B.cat, B.key, todayStr()); return p ? p : null; }
+function prevRowForNow() {
+  const p = prevRows(); if (!p) return null;
+  const t = todayCardOf(B.cat, B.key), i = t ? t.rows.length : 0;
+  return p.rows[Math.min(i, p.rows.length-1)] || null;
+}
 function renderBattle() {
   const sum = LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), t = todayCardOf(B.cat, B.key), done = setsDone();
+  const p = prevRows(), pr = prevRowForNow(), ti = t ? t.rows.length : 0;
+  const eq = equipOf(sum, profile.sex, profile.equip, myJobKey());
+  const atkName = !eq.wt ? '👊 出拳' : {sword:'⚔ 揮劍',axe:'🪓 劈斧',spear:'➶ 突刺',hammer:'🔨 重錘'}[eq.type];
   $('screen').innerHTML =
-    win('', `<div class="row"><span>${esc(B.name)}</span><span class="dim">HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}</span></div>${bar(hpLeft(), B.hpMax)}`) +
+    win('', `<div class="row"><span>${esc(B.name)}</span><span class="dim" id="hpNum">HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}</span></div>
+      <div class="bar"><div id="hpBar" style="width:${Math.max(0,Math.min(100,hpLeft()/B.hpMax*100))}%"></div></div>`) +
     `<div class="arena" id="arena">
        <div class="fighter" id="heroF">${heroSprite(profile.sex, sum, 84, profile.equip, myJobKey())}</div>
        <div class="fighter" id="monF">${sprite(B.sk, 120)}</div>
      </div>` +
-    `<button class="atk" id="atk">${(e=>!e.wt?'👊 出拳':{sword:'⚔ 揮劍',axe:'🪓 劈斧',spear:'➶ 突刺',hammer:'🔨 重錘'}[e.type])(equipOf(sum, profile.sex, profile.equip, myJobKey()))}<small id="atkSub">${B.reps ? `第 ${B.reps} 下・${fmtNum(B.dmg)} 傷害` : '每做完一下點一次'}</small></button>` +
-    `<button class="endset" id="endBtn" ${B.reps?'':'disabled'}>結束這一組<small id="endSub">${B.reps ? `${B.w}kg × ${B.reps}${B.sets>1?' × '+B.sets+'組':''}${B.rpe!==''?' @'+B.rpe:''}` : '先攻擊再結束'}</small></button>` +
-    win('', `<div class="setcount"><span>第 <b>${done+1}</b> 組</span><span class="dim">今天已完成 ${done} 組</span></div>
-      ${t ? `<div class="donesets">${t.rows.map((r,i)=>`<span>${i+1}. ${r.weight}×${r.reps}${r.sets>1?'×'+r.sets:''}${r.rpe!=null?'@'+r.rpe:''}</span>`).join('')}</div>` : ''}`) +
+    // ---- 1. 這一組要記什麼：全部欄位放在最上面，不用捲動 ----
+    win(`第 ${done+1} 組`, `
+      ${pr ? `<button class="prevhint" id="usePrev">上次第 ${Math.min(ti, p.rows.length-1)+1} 組 ${fmtRow(pr)}<small>點一下照上次填入（${p.date.slice(5)}）</small></button>`
+            : '<div class="dim" style="font-size:13px;margin-bottom:6px">第一次練這個動作，先設定重量與次數。</div>'}
+      <div class="param"><span>重量</span><div class="step sm">
+        <button data-w="-5">−5</button><button data-w="-2.5">−2.5</button>
+        <input id="wIn" class="txt wIn" type="number" inputmode="decimal" step="0.5" min="0" value="${B.w}">
+        <button data-w="2.5">+2.5</button><button data-w="5">+5</button></div></div>
+      <div class="param"><span>次數</span><div class="step sm">
+        <button data-r="-5">−5</button><button data-r="-1">−1</button>
+        <input id="rIn" class="txt wIn" type="number" inputmode="numeric" step="1" min="0" value="${B.reps}">
+        <button data-r="1">+1</button><button data-r="5">+5</button></div></div>
+      <div class="param"><span style="font-size:13px">同重量<br>組數</span><div class="step sm">
+        <button data-s="-1">−</button><b id="setsB">${B.sets}</b><button data-s="1">＋</button></div></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:13px">RPE</span>
+        <div class="chips" style="flex:1;justify-content:flex-start">${RPE_SKILLS.map(s=>`<button data-rpe="${s.v}" class="${String(s.v)===String(B.rpe)?'on':''}">${s.v===''?'—':s.v}</button>`).join('')}</div></div>`) +
+    `<button class="endset" id="endBtn" ${B.reps?'':'disabled'}>✓ 記錄這一組<small id="endSub">${B.reps ? setLabel() : '先輸入次數'}</small></button>` +
+    `<button class="atk" id="atk">${atkName}<small id="atkSub">${B.reps ? `已完成 ${B.reps} 下・${fmtNum(curDmg())} 傷害` : '每做完一下點一次，或直接輸入次數'}</small></button>` +
+    // ---- 2. 今天 vs 上次：記錄時就看得到上一次 ----
+    win('這次 / 上次', `<div class="cmp">
+        <div><div class="cmp-h">今天</div>${t && t.rows.length ? t.rows.map((r,i)=>`<div class="cmp-r${i===ti?' now':''}">${i+1}. ${fmtRow(r)}</div>`).join('') : '<div class="dim" style="font-size:13px">還沒有紀錄</div>'}
+          <div class="cmp-r now">${done+1}. <span class="gold">${B.reps?setLabel():'進行中…'}</span></div></div>
+        <div><div class="cmp-h">上次 ${p?p.date.slice(5):''}</div>${p ? p.rows.map((r,i)=>`<div class="cmp-r${i===Math.min(ti,p.rows.length-1)?' now':''}" data-pv="${i}">${i+1}. ${fmtRow(r)}</div>`).join('') : '<div class="dim" style="font-size:13px">沒有情報</div>'}</div>
+      </div>${p?'<div class="dim" style="font-size:12px;margin-top:4px">點右側任一組可直接照它填入</div>':''}`) +
     win('', `<div class="msg" id="msg"></div>`) +
     `<div id="restBox"></div>` +
-    win('裝備', `
-      <div class="param"><span>重量</span><div class="step">
-        <button data-w="-2.5">−</button>
-        <input id="wIn" class="txt wIn" type="number" inputmode="decimal" step="0.5" min="0" value="${B.w}">
-        <span class="dim">kg</span><button data-w="2.5">＋</button></div></div>
-      <div class="param"><span>RPE</span><div class="chips">${RPE_SKILLS.map(s=>`<button data-rpe="${s.v}" class="${String(s.v)===String(B.rpe)?'on':''}">${s.v===''?'—':s.v}</button>`).join('')}</div></div>
-      <div class="param"><span style="font-size:13px">同重量<br>組數</span><div class="step"><button data-s="-1">−</button><b id="setsB">${B.sets}</b><button data-s="1">＋</button></div></div>`) +
-    win('', `<div class="cmds"><button class="cmd" onclick="scout()">偵察<small>上次的招式</small></button>
-      <button class="cmd" onclick="flee()">撤退<small>離開戰鬥</small></button></div>`);
+    // ---- 3. 不離開戰鬥也能查資料、換動作 ----
+    win('', `<div class="cmds"><button class="cmd" onclick="openPeek()">查看情報<small>紀錄・曲線・配重表</small></button>
+      <button class="cmd" onclick="switchMon()">換動作<small>不離開戰鬥</small></button>
+      <button class="cmd" onclick="flee()">收工<small>離開戰鬥</small></button></div>`);
   $('atk').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
   $('endBtn').onclick = endTurn;
+  if ($('usePrev')) $('usePrev').onclick = () => applyPrev(pr);
   $('wIn').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v >= 0) { B.w = v; updEnd(); } });
+  $('rIn').addEventListener('input', e => { const v = parseInt(e.target.value); B.reps = v > 0 ? Math.min(999, v) : 0; updEnd(); });
   $('screen').querySelectorAll('[data-w]').forEach(b => b.onclick = () => { B.w = Math.max(0, round1((parseFloat($('wIn').value)||0)+parseFloat(b.dataset.w))); $('wIn').value = B.w; SFX.cursor(); buzz(false); updEnd(); });
+  $('screen').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { B.reps = Math.max(0, Math.min(999, B.reps+parseInt(b.dataset.r))); $('rIn').value = B.reps; SFX.cursor(); buzz(false); updEnd(); });
   $('screen').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { B.sets = Math.max(1, B.sets+parseInt(b.dataset.s)); $('setsB').textContent = B.sets; SFX.cursor(); updEnd(); });
   $('screen').querySelectorAll('[data-rpe]').forEach(b => b.onclick = () => { B.rpe = b.dataset.rpe===''?'':parseFloat(b.dataset.rpe);
     $('screen').querySelectorAll('[data-rpe]').forEach(x => x.classList.toggle('on', x===b)); SFX.cursor(); updEnd(); });
-  if (B.won && !B.dmg) $('monF').style.opacity = .25;
+  if (p) $('screen').querySelectorAll('[data-pv]').forEach(el => el.onclick = () => applyPrev(p.rows[+el.dataset.pv]));
+  if (B.won && !B.reps) $('monF').style.opacity = .25;
   $('msg').textContent = B.lastMsg || '';
   drawRest();
+}
+// 照上次填入：重量、次數、組數、RPE 一次帶入
+function applyPrev(r) {
+  if (!r) return;
+  B.w = r.weight; B.reps = r.reps; B.sets = r.sets || 1; B.rpe = r.rpe==null ? '' : r.rpe;
+  SFX.ok(); buzz(false); renderBattle();
+  say([`照上次的招式：${fmtRow(r)}`, '做完就按「記錄這一組」。']);
 }
 function updEnd() {
   const e = $('endBtn'); if (!e) return;
   e.disabled = !B.reps;
-  $('endSub').textContent = B.reps ? `${B.w}kg × ${B.reps}${B.sets>1?' × '+B.sets+'組':''}${B.rpe!==''?' @'+B.rpe:''}` : '先攻擊再結束';
-  $('atkSub').textContent = B.reps ? `第 ${B.reps} 下・${fmtNum(B.dmg)} 傷害` : '每做完一下點一次';
+  $('endSub').textContent = B.reps ? setLabel() : '先輸入次數';
+  $('atkSub').textContent = B.reps ? `已完成 ${B.reps} 下・${fmtNum(curDmg())} 傷害` : '每做完一下點一次，或直接輸入次數';
+  if ($('rIn') && document.activeElement !== $('rIn')) $('rIn').value = B.reps;
+  if ($('hpNum')) $('hpNum').textContent = `HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}`;
+  if ($('hpBar')) $('hpBar').style.width = Math.max(0,Math.min(100,hpLeft()/B.hpMax*100)) + '%';
+  const nowRow = $('screen').querySelector('.cmp .cmp-r.now .gold');
+  if (nowRow) nowRow.textContent = B.reps ? setLabel() : '進行中…';
+  drawBtlBadge();
 }
 let typeTimer = null;
 function say(lines) {
@@ -686,7 +745,6 @@ function attack() {
   const w = parseFloat($('wIn').value); if (w >= 0) B.w = w;
   B.reps++;
   const crit = B.topPrev > 0 && B.w > B.topPrev, dmg = Math.round(B.w), wasAlive = hpLeft() > 0;
-  B.dmg += dmg;
   const hero = $('heroF'), mon = $('monF'), ar = $('arena');
   const eq = equipOf(LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), profile.sex, profile.equip, myJobKey());
   hero.className = 'fighter'; void hero.offsetWidth; hero.classList.add('swing-' + (eq.wt ? eq.type : 'sword'));
@@ -696,12 +754,9 @@ function attack() {
     const d = document.createElement('div'); d.className = 'dmg' + (crit?' crit':''); d.textContent = dmg;
     d.style.right = (10+Math.random()*20)+'%'; d.style.top = (15+Math.random()*25)+'%'; ar.appendChild(d); setTimeout(()=>d.remove(), 700);
   }, eq.type==='hammer' ? 200 : 120);
-  $('heroF').querySelector('.sprite');
   updEnd();
-  $('screen').querySelector('.win .bar > div').style.width = (hpLeft()/B.hpMax*100)+'%';
-  $('screen').querySelector('.win .row .dim').textContent = `HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}`;
   const lines = [`${heroName()} ${!eq.wt?'出拳':{sword:'揮劍',axe:'劈斧',spear:'突刺',hammer:'砸下重錘'}[eq.type]}！第 ${B.reps} 下`, crit ? `會心一擊！${B.name} 受到 ${dmg} 點傷害！` : `${B.name} 受到 ${dmg} 點傷害。`];
-  if (wasAlive && hpLeft() <= 0) lines.push(`${B.name} 搖搖欲墜……按「結束這一組」給牠最後一擊！`);
+  if (wasAlive && hpLeft() <= 0) lines.push(`${B.name} 搖搖欲墜……按「記錄這一組」給牠最後一擊！`);
   say(lines);
 }
 function snap() {
@@ -717,14 +772,14 @@ function endTurn() {
   card.rows.push({ id:uid(), weight:B.w, reps:B.reps, sets:B.sets, rpe: B.rpe===''?null:parseFloat(B.rpe) });
   save(); // 立即寫入本機與雲端
   const after = snap(), wasAlive = B.hpMax - B.dealt > 0;
-  B.dealt += B.dmg * B.sets;
-  const lines = [`第 ${setsDone()} 組完成！${B.w}kg × ${B.reps}${B.sets>1?' × '+B.sets+'組':''}${B.rpe!==''?' @'+B.rpe:''} 已記錄。`];
+  B.dealt += curDmg() * B.sets;
+  const lines = [`第 ${setsDone()} 組完成！${setLabel()} 已記錄。`];
   if (B.cat === 'main') {
     const a = after.pr[B.key], b = before.pr[B.key], nm = MAIN_LIFTS[B.key].label;
     if (b.e && a.e > b.e) lines.push(`★ 獲得傳說道具「${nm}之魂 e1RM ${a.e}kg」！`);
     [1,3,5,8].forEach((n,i) => { if (b.r[i] && a.r[i] > b.r[i]) lines.push(`◆ 獲得「${nm}之證・${n}RM ${a.r[i]}kg」！`); });
   }
-  B.reps = 0; B.dmg = 0; B.sets = 1;
+  B.reps = 0; B.sets = 1;
   const killed = wasAlive && hpLeft() <= 0;
   if (killed) { B.won = true; lines.unshift(`${B.name} 被打倒了！`); }
   startRest(); // 休息立刻開始計時
@@ -757,7 +812,7 @@ function runRestTimer() {
 function drawRest() {
   const box = $('restBox'), badge = $('restBadge');
   const l = restLeft(), txt = `${Math.floor(l/60)}:${pad(l%60)}`;
-  if (badge) { badge.hidden = !REST.endAt || screen === 'battle'; badge.querySelector('b').textContent = txt; }
+  if (badge) { badge.hidden = !REST.endAt || screen === 'battle'; badge.querySelector('b').textContent = txt; syncBadgePad(); }
   if (!box) return;
   if (!REST.endAt || screen !== 'battle') { box.innerHTML = ''; return; }
   if (!$('restT')) box.innerHTML = win('組間休息', `<div class="row"><span>體力恢復中</span><span class="gold big" id="restT"></span></div><div class="bar mp"><div id="restBar"></div></div>
@@ -772,7 +827,7 @@ function restAdj(n) {
 }
 function endRest(silent) {
   REST.endAt = 0; clearInterval(REST.timer); localStorage.removeItem('pq_rest'); cancelRestNotice();
-  if ($('restBox')) $('restBox').innerHTML = ''; if ($('restBadge')) $('restBadge').hidden = true;
+  if ($('restBox')) $('restBox').innerHTML = ''; if ($('restBadge')) $('restBadge').hidden = true; syncBadgePad();
 }
 // App 在背景時用本地通知提醒（需安裝 @capacitor/local-notifications，沒裝就略過）
 function scheduleRestNotice() {
@@ -784,15 +839,82 @@ function cancelRestNotice() { const LN = window.Capacitor?.Plugins?.LocalNotific
 document.addEventListener('visibilitychange', () => { if (!document.hidden && REST.endAt) { if (restLeft() <= 0) { endRest(); SFX.rest(); } else drawRest(); } });
 (function resumeRest() { try { const r = JSON.parse(localStorage.getItem('pq_rest')||'null'); if (r && r.endAt > Date.now()) { REST.endAt = r.endAt; REST.max = r.max; setTimeout(runRestTimer, 0); } else localStorage.removeItem('pq_rest'); } catch {} })();
 
-function scout() {
-  const p = lastCard(B.cat, B.key, todayStr());
-  say(p ? [`上次（${p.date.slice(5)}）的招式：`, p.rows.map(r => `${r.weight}×${r.reps}${r.sets>1?'×'+r.sets:''}${r.rpe!=null?'@'+r.rpe:''}`).join('、')] : ['沒有這隻怪物的情報。']);
+// ---- 不離開戰鬥的情報視窗：歷史紀錄、曲線、配重表、今天其他動作 ----
+let peekTab = 'hist';
+function openPeek(tab) {
+  if (tab) peekTab = tab;
+  const cards = entries.filter(c => c.category===B.cat && (B.cat==='main'?c.lift===B.key:c.exerciseName===B.key))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  const past = cards.filter(c => c.date < todayStr()).slice(0,6);
+  let body = '';
+  if (peekTab === 'hist') {
+    body = past.length ? past.map(c => `<div style="margin:8px 0 2px">
+        <div class="row" style="font-size:14px"><span class="gold">${c.date.slice(5)}（${wd(c.date)}）</span><span class="dim">${fmtNum(cardVolume(c))}${cardBestE1RM(c)!=null?'・e1RM '+cardBestE1RM(c)+'kg':''}</span></div>
+        ${c.rows.map((r,i)=>`<div class="cmp-r" data-ap="${c.id}:${r.id}">${i+1}. ${fmtRow(r)}</div>`).join('')}</div>`).join('')
+      : '<div class="dim">還沒有過去的紀錄。</div>';
+    body += '<div class="dim" style="font-size:12px;margin-top:6px">點任一組可照它填入現在這一組</div>';
+  } else if (peekTab === 'chart') {
+    const pts = cards.filter(c=>cardBestE1RM(c)!=null || B.cat!=='main')
+      .map(c => ({ d:c.date, v: B.cat==='main' ? cardBestE1RM(c) : Math.max(...c.rows.map(r=>r.weight)) }))
+      .filter(x=>x.v!=null).sort((a,b)=>a.d.localeCompare(b.d));
+    body = pts.length ? pixelChart(pts, '#78d8f8') + `<div class="dim" style="font-size:12px">${B.cat==='main'?'推測極限':'最重'}・共 ${pts.length} 次</div>`
+      : '<div class="dim">紀錄還不夠畫出曲線。</div>';
+  } else if (peekTab === 'plate') {
+    const e1 = B.cat==='main' ? refE1RM(B.key) : null;
+    body = e1 ? `<div class="row"><span>推測極限</span><span class="gold">${round1(e1)}kg</span></div>
+      <div class="scroll"><table class="tbl"><tr><th>次數</th>${[7,8,9].map(r=>`<th>@${r}</th>`).join('')}</tr>
+      ${[1,2,3,4,5,6,8].map(n=>`<tr><td>${n} 下</td>${[7,8,9].map(r=>`<td class="${r===8?'gold':''}">${roundTo(e1*pctFor(n,r)/100,2.5)}</td>`).join('')}</tr>`).join('')}</table></div>
+      <div class="dim" style="font-size:12px;margin-top:4px">點表格中的重量可直接填入</div>` : '<div class="dim">主線動作記錄一組帶 RPE 的頂組後解鎖配重表。</div>';
+  } else {
+    const td = entries.filter(c => c.date===todayStr());
+    body = td.length ? td.map(c => `<div style="margin:8px 0 2px">
+      <div class="row" style="font-size:14px"><span>${esc(c.category==='main'?SPRITES[c.lift].name:c.exerciseName)}</span><span class="dim">${fmtNum(cardVolume(c))}</span></div>
+      ${c.rows.map((r,i)=>`<div class="cmp-r">${i+1}. ${fmtRow(r)}</div>`).join('')}</div>`).join('')
+      : '<div class="dim">今天還沒有任何紀錄。</div>';
+  }
+  openModal(`<div class="win-t">情報・${esc(B.name)}</div>
+    <div class="chips" style="justify-content:flex-start;margin-bottom:8px">
+      ${[['hist','歷史紀錄'],['chart','曲線'],['plate','配重表'],['today','今天全部']].map(([k,l])=>`<button data-pk="${k}" class="${peekTab===k?'on':''}">${l}</button>`).join('')}</div>
+    ${body}
+    <div class="cmds" style="margin-top:10px"><button class="cmd sel" onclick="closeModal()">回到戰鬥</button></div>`);
+  $('modalWin').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { SFX.cursor(); openPeek(b.dataset.pk); });
+  $('modalWin').querySelectorAll('[data-ap]').forEach(el => el.onclick = () => {
+    const [cid,rid] = el.dataset.ap.split(':'); const c = entries.find(x=>x.id===cid), r = c && c.rows.find(x=>x.id===rid);
+    if (r) { closeModal(); applyPrev(r); } });
+  if (peekTab === 'plate') $('modalWin').querySelectorAll('.tbl td:not(:first-child)').forEach(td => td.onclick = () => {
+    const v = parseFloat(td.textContent); if (v>0) { B.w = v; closeModal(); renderBattle(); SFX.ok(); say([`重量設為 ${v}kg。`]); } });
+}
+// ---- 換動作：不用回到選單 ----
+function switchMon() {
+  if (B.reps && !confirm('這一組還沒按「記錄這一組」，換動作會放棄已輸入的次數。確定？')) return;
+  const accs = {};
+  entries.filter(c=>c.category==='accessory').forEach(c => { if (!accs[c.exerciseName] || c.date>accs[c.exerciseName]) accs[c.exerciseName] = c.date; });
+  const list = [...LIFTS.map(k=>['main',k,`${SPRITES[k].name}（${MAIN_LIFTS[k].label}）`,k]),
+    ...Object.keys(accs).sort((a,b)=>accs[b].localeCompare(accs[a])).map(n=>['accessory',n,n,'acc'])];
+  openModal(`<div class="win-t">換動作</div>
+    ${list.map(([cat,key,label,sk]) => { const t = todayCardOf(cat,key), pv = lastCard(cat,key,todayStr());
+      const on = cat===B.cat && key===B.key;
+      return `<button class="cmd${on?' sel':''}" style="display:flex;gap:10px;align-items:center" data-sw="${cat}|${esc(key)}">${sprite(sk,32)}<span>${esc(label)}<small>${t?`今天 ${t.rows.length} 組`:pv?`上次 ${pv.date.slice(5)}`:'初次遭遇'}</small></span></button>`; }).join('')}
+    <div class="cmds" style="margin-top:8px"><button class="cmd" onclick="closeModal();newAcc()">＋ 新動作</button><button class="cmd" onclick="closeModal()">取消</button></div>`);
+  $('modalWin').querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
+    const i = b.dataset.sw.indexOf('|'); closeModal(); B.reps = 0; startBattle(b.dataset.sw.slice(0,i), b.dataset.sw.slice(i+1)); });
 }
 function flee() {
-  if (B.reps && !confirm('這一組還沒按「結束這一組」，撤退會放棄這一組。確定？')) return;
+  if (B.reps && !confirm('這一組還沒按「記錄這一組」，離開會放棄已輸入的次數。確定？')) return;
   endBattle(); screen = 'battle'; render();
 }
-function endBattle() { B.active = false; B.lastMsg = ''; }
+function endBattle() { B.active = false; B.lastMsg = ''; drawBtlBadge(); }
+// ---- 戰鬥中切到其他分頁時的回戰鬥浮標 ----
+function drawBtlBadge() {
+  const b = $('btlBadge'); if (!b) return;
+  b.hidden = !(B.active && screen !== 'battle');
+  if (!b.hidden) b.innerHTML = `⚔ ${esc(B.name)} <b>第 ${setsDone()+1} 組${B.reps?'・已 '+B.reps+' 下':''}</b>`;
+  syncBadgePad();
+}
+function syncBadgePad() {
+  const a = $('btlBadge'), r = $('restBadge');
+  document.body.classList.toggle('hasbadge', !!((a && !a.hidden) || (r && !r.hidden)));
+}
 
 
 function openTitles() {
