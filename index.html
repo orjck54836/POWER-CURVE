@@ -3,173 +3,114 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>力量曲線 QUEST</title>
+<title>力量曲線</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <style>
-:root { --w1:#24348a; --w2:#0c1552; --line:#f4f4f4; --gold:#f8d030; --hp:#58d858; --mp:#58a8f8; --red:#f85858; --dim:#a8b0e0; --bg:#05060f; }
-* { box-sizing:border-box; }
-html,body { margin:0; background:var(--bg); color:var(--line); font-family:'DotGothic16','Noto Sans TC','PingFang TC',monospace; -webkit-tap-highlight-color:transparent; }
-body { padding:calc(10px + env(safe-area-inset-top)) 10px calc(120px + env(safe-area-inset-bottom)); background-image:radial-gradient(#1a1f4a 1px, transparent 1px); background-size:22px 22px; }
-.app { max-width:520px; margin:0 auto; }
-.win { position:relative; background:linear-gradient(var(--w1),var(--w2)); border:3px solid var(--line); border-radius:8px;
-  box-shadow:0 0 0 3px var(--bg), inset 0 0 0 2px var(--w2); padding:14px 14px 12px; margin:14px 0; }
-.win-t { position:absolute; top:-11px; left:12px; background:var(--w1); padding:0 6px; font-size:13px; color:var(--gold); border:2px solid var(--line); border-radius:4px; line-height:16px; }
-.gold { color:var(--gold); } .dim { color:var(--dim); } .red { color:var(--red); } .green { color:var(--hp); } .blue { color:var(--mp); }
-.big { font-size:28px; line-height:1; }
-.row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:3px 0; font-size:15px; }
-.bar { height:10px; background:var(--bg); border:2px solid var(--line); border-radius:3px; overflow:hidden; flex:1; }
-.bar > div { height:100%; background:var(--hp); transition:width .3s steps(8); }
-.bar.exp > div { background:var(--gold); } .bar.mp > div { background:var(--mp); }
-.cmds { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; }
-.cmd { background:none; border:none; color:var(--line); font:inherit; font-size:17px; text-align:left; padding:8px 4px 8px 22px; cursor:pointer; position:relative; border-radius:4px; }
-.cmd::before { content:'▶'; position:absolute; left:2px; top:8px; font-size:13px; visibility:hidden; }
-.cmd:hover::before, .cmd:focus-visible::before, .cmd.sel::before { visibility:visible; animation:blink .7s steps(2) infinite; }
-.cmd:focus-visible { outline:none; background:rgba(255,255,255,.06); }
-.cmd:disabled { color:#6a72a8; }
-.cmd small { display:block; font-size:12px; color:var(--dim); }
-@keyframes blink { 50% { opacity:0; } }
-.menu { position:fixed; left:0; right:0; bottom:0; padding:0 10px calc(10px + env(safe-area-inset-bottom)); z-index:20; }
-.menu .win { max-width:520px; margin:0 auto; padding:6px 8px; }
-.menu .cmds { grid-template-columns:repeat(6,1fr); gap:0; }
-.menu .cmd { font-size:13px; padding:10px 0 8px 12px; white-space:nowrap; }
-.menu .cmd::before { top:11px; font-size:11px; left:0; }
-.sprite { image-rendering:pixelated; display:block; }
-.hero-box { display:flex; gap:14px; align-items:center; }
-.msg { white-space:pre-line; min-height:74px; font-size:16px; line-height:1.6; cursor:pointer; }
-.msg::after { content:'▼'; position:absolute; right:12px; bottom:6px; font-size:11px; animation:blink .7s steps(2) infinite; }
-.arena { position:relative; height:200px; display:flex; align-items:center; justify-content:center; }
-.arena .sprite { transition:transform .08s; }
-.arena .hit { filter:brightness(3) saturate(0); transform:translateX(6px); }
-.arena .dead { animation:die 1s steps(6) forwards; }
-@keyframes die { to { opacity:0; transform:translateY(20px) scaleY(.2); } }
-.dmg { position:absolute; font-size:30px; color:#fff; text-shadow:2px 2px 0 #000, -2px -2px 0 #000; pointer-events:none; animation:dmg .7s steps(7) forwards; }
-.dmg.crit { color:var(--gold); font-size:40px; }
-@keyframes dmg { 0% { transform:translateY(0); } 30% { transform:translateY(-24px); } 100% { transform:translateY(-40px); opacity:0; } }
-.flash { animation:flash .3s steps(2) 2; }
-@keyframes flash { 50% { background:#fff; } }
-.shake { animation:shake .2s steps(4); }
-@keyframes shake { 25% { transform:translate(-5px,2px); } 75% { transform:translate(5px,-2px); } }
-.modal { position:fixed; inset:0; background:rgba(5,6,15,.8); z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; }
-.modal[hidden] { display:none; }
-.modal .win { width:100%; max-width:420px; max-height:84vh; overflow-y:auto; padding-top:30px; }
-.modal .win > .win-t:first-child { top:6px; }
-.step { display:flex; align-items:center; justify-content:center; gap:6px; margin:10px 0; }
-.step button { background:var(--w2); color:var(--line); border:2px solid var(--line); border-radius:4px; font:inherit; font-size:15px; min-width:46px; height:40px; cursor:pointer; }
-.step b { font-size:26px; min-width:96px; text-align:center; color:var(--gold); font-weight:400; }
-input.txt, select.txt { width:100%; background:var(--bg); color:var(--line); border:2px solid var(--line); border-radius:4px; font:inherit; font-size:16px; padding:8px; margin:6px 0; }
-.heat { display:flex; gap:2px; overflow-x:auto; padding:4px 0; }
-.heat-col { display:flex; flex-direction:column; gap:2px; }
-.tile { width:14px; height:14px; border-radius:2px; }
-.tbl { width:100%; border-collapse:collapse; font-size:14px; }
-.tbl td, .tbl th { padding:4px 4px; text-align:right; font-weight:400; white-space:nowrap; }
-.tbl td:first-child, .tbl th:first-child { text-align:left; }
-.tbl th { color:var(--dim); }
-.scroll { overflow-x:auto; }
-.log-row { display:flex; justify-content:space-between; padding:4px 0 4px 18px; font-size:15px; cursor:pointer; position:relative; }
-.log-row::before { content:'▶'; position:absolute; left:0; font-size:12px; top:6px; visibility:hidden; }
-.log-row:hover::before { visibility:visible; }
-.lvup { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; pointer-events:none; }
-.lvup span { font-size:46px; color:var(--gold); text-shadow:3px 3px 0 #000; animation:lv 1.6s steps(8) forwards; }
-@keyframes lv { 0% { transform:scale(.3); } 25% { transform:scale(1.2); } 40%,80% { transform:scale(1); opacity:1; } 100% { opacity:0; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
-
-.atk { display:block; width:100%; margin:8px 0 12px; height:88px; border:3px solid var(--line); border-radius:10px; background:linear-gradient(#e04848,#a01828);
-  color:#fff; font:inherit; font-size:34px; letter-spacing:6px; cursor:pointer; box-shadow:0 0 0 3px var(--bg), 0 7px 0 3px #5a0c16; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
-.atk:active { transform:translateY(6px); box-shadow:0 0 0 3px var(--bg), 0 1px 0 3px #5a0c16; }
-.atk small { display:block; font-size:13px; letter-spacing:0; opacity:.9; }
-.atk:disabled { filter:grayscale(.8) brightness(.6); }
-.param { display:grid; grid-template-columns:52px 1fr; align-items:center; gap:6px; margin:6px 0; }
-.param .step { margin:0; justify-content:flex-end; }
-.param .step b { min-width:70px; font-size:22px; }
-.param .step button { min-width:40px; height:36px; font-size:14px; }
-.chips { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; }
-.chips button { background:var(--w2); color:var(--dim); border:2px solid #5a64a8; border-radius:4px; font:inherit; font-size:13px; padding:4px 6px; cursor:pointer; }
-.chips button.on { color:var(--bg); background:var(--gold); border-color:var(--line); }
-.aura { animation:aura 1.6s ease-in-out infinite; }
-@keyframes aura { 50% { filter:drop-shadow(0 0 6px #f8d030) drop-shadow(0 0 14px #f89838); } }
-.board-row { display:grid; grid-template-columns:28px 40px 1fr auto; gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed #3a4a9a; }
-.board-row.me { background:rgba(248,208,48,.08); }
-
-.arena { justify-content:space-between; padding:0 6%; height:136px; align-items:flex-end; }
-.fighter { position:relative; }
-.fighter.swing { animation:swing .32s steps(6); }
-@keyframes swing { 0% { transform:none; } 35% { transform:translate(70px,-14px) rotate(-12deg); } 55% { transform:translate(80px,0) rotate(18deg); } 100% { transform:none; } }
-.fighter.knock { animation:knock .25s steps(4); }
-@keyframes knock { 30% { transform:translateX(16px); filter:brightness(3) saturate(0); } }
-.fighter.dead { animation:die 1s steps(6) forwards; }
-.slash { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; animation:slash .26s steps(4) forwards; }
-.slash.crit svg path { stroke:#f8d030; }
-@keyframes slash { 0% { clip-path:inset(0 100% 100% 0); } 60% { clip-path:inset(0 0 0 0); opacity:1; } 100% { opacity:0; } }
-.setcount { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; }
-.setcount b { font-size:30px; color:var(--gold); font-weight:400; }
-.donesets { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:13px; color:var(--dim); margin-top:4px; }
-.wIn { width:110px; margin:0; text-align:center; font-size:24px; color:var(--gold); padding:4px; }
-.endset { display:block; width:100%; height:76px; margin:0 0 6px; border:3px solid var(--line); border-radius:10px; background:linear-gradient(#58d858,#288838);
-  color:#05060f; font:inherit; font-size:28px; cursor:pointer; box-shadow:0 0 0 3px var(--bg), 0 7px 0 3px #145018; }
-.endset:active { transform:translateY(6px); box-shadow:0 0 0 3px var(--bg), 0 1px 0 3px #145018; }
-.endset small { display:block; font-size:14px; }
-.endset:disabled { filter:grayscale(1) brightness(.55); }
-.restbadge { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; z-index:30; background:var(--w2); color:var(--line); border:2px solid var(--line);
-  border-radius:6px; font:inherit; font-size:14px; padding:6px 10px; cursor:pointer; }
-.restbadge b { color:var(--gold); font-weight:400; }
-.restbadge.btl { left:10px; right:auto; border-color:var(--gold); max-width:52vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-body.hasbadge { padding-top:calc(54px + env(safe-area-inset-top)); }
-.step.sm button { min-width:34px; height:36px; font-size:13px; padding:0 2px; }
-.step.sm .wIn { width:82px; font-size:22px; }
-.prevhint { display:block; width:100%; text-align:left; background:var(--w2); color:var(--line); border:2px dashed var(--gold); border-radius:6px;
-  font:inherit; font-size:15px; padding:6px 8px; margin:0 0 8px; cursor:pointer; }
-.prevhint small { display:block; font-size:12px; color:var(--gold); }
-.cmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.cmp-h { font-size:12px; color:var(--dim); border-bottom:1px solid #3a4a9a; padding-bottom:2px; margin-bottom:3px; }
-.cmp-r { font-size:14px; padding:2px 0; }
-.cmp-r.now { color:var(--gold); }
-.cmp > div:last-child .cmp-r { cursor:pointer; }
-.cmp > div:last-child .cmp-r:hover { background:rgba(255,255,255,.07); }
-
-.arm-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-.arm-item { background:var(--w2); border:2px solid #3a4a9a; border-radius:6px; color:var(--line); font:inherit; font-size:13px; padding:6px 2px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:104px; }
-.arm-item.on { border-color:var(--gold); background:#2a3070; }
-.arm-item:disabled { opacity:.45; cursor:default; }
-.arm-lock { height:52px; display:flex; align-items:center; font-size:24px; }
-
-.fighter.swing-sword { animation:swing .32s steps(6); }
-.fighter.swing-axe { animation:swingAxe .38s steps(7); }
-@keyframes swingAxe { 0% { transform:none; } 30% { transform:translate(40px,-18px) rotate(-20deg); } 60% { transform:translate(84px,4px) rotate(24deg); } 100% { transform:none; } }
-.fighter.swing-spear { animation:thrust .28s steps(5); }
-@keyframes thrust { 0% { transform:none; } 25% { transform:translateX(-10px); } 55% { transform:translateX(110px); } 100% { transform:none; } }
-.fighter.swing-hammer { animation:smash .44s steps(8); }
-@keyframes smash { 0% { transform:none; } 35% { transform:translate(50px,-40px) rotate(-16deg); } 55% { transform:translate(80px,6px) rotate(10deg) scaleY(.92); } 100% { transform:none; } }
-.fx { position:absolute; pointer-events:none; left:50%; top:50%; }
-.fx.slash { transform:translate(-50%,-50%); animation:slash .3s steps(4) forwards; }
-.fx.ring { width:20px; height:20px; border:4px solid #fff; border-radius:50%; transform:translate(-50%,-50%); animation:ring .45s steps(6) forwards; }
-@keyframes ring { to { width:200px; height:200px; opacity:0; } }
-.fx.quake { left:0; right:0; top:auto; bottom:0; height:6px; opacity:.8; animation:quake .4s steps(4) forwards; }
-@keyframes quake { 0% { transform:scaleX(.2); } 100% { transform:scaleX(1.2); opacity:0; } }
-.fx.pt { transform:translate(-50%,-50%); animation:pt .65s steps(8) forwards; line-height:1; }
-.fx.shard { transform:translate(-50%,-50%) rotate(45deg); }
-@keyframes pt { to { transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); opacity:0; } }
-.fx.pillar { top:-60px; bottom:-20px; transform:translateX(-50%); animation:pillar .6s steps(6) forwards; }
-@keyframes pillar { 0% { transform:translateX(-50%) scaleX(.1); opacity:0; } 30% { transform:translateX(-50%) scaleX(1); opacity:1; } 100% { transform:translateX(-50%) scaleX(.3); opacity:0; } }
-.fx.cross { width:140px; height:140px; transform:translate(-50%,-50%); background:
-  linear-gradient(#fff,#fff) center/14px 100% no-repeat, linear-gradient(#fff,#fff) center/100% 14px no-repeat; animation:cross .6s steps(6) forwards; }
-@keyframes cross { 0% { transform:translate(-50%,-50%) scale(.2) rotate(45deg); opacity:1; } 100% { transform:translate(-50%,-50%) scale(1.4) rotate(45deg); opacity:0; } }
-.fx.scrflash { position:fixed; inset:0; left:0; top:0; z-index:45; opacity:.45; animation:scrf .28s steps(3) forwards; }
-@keyframes scrf { to { opacity:0; } }
-.fx.signame { left:50%; top:4px; transform:translateX(-50%); font-size:22px; text-shadow:2px 2px 0 #000; white-space:nowrap; animation:sig .7s steps(7) forwards; }
-@keyframes sig { 0% { transform:translateX(-50%) scale(1.6); } 30% { transform:translateX(-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-14px); } }
+:root{--bg:#f3f5f9;--card:#fff;--line:#e3e7ef;--text:#111827;--dim:#6b7280;--acc:#2563eb;--ok:#15803d;--bad:#dc2626;--warn:#b45309;--soft:#eff6ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC','PingFang TC','Hiragino Sans',system-ui,sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
+body{padding:0 0 calc(78px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.app{max-width:600px;margin:0 auto;padding:0 12px}
+.top{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 2px 6px;background:var(--bg)}
+.top h1{margin:0;font-size:18px;font-weight:700}
+.top .right{display:flex;align-items:center;gap:6px}
+.sync{font-size:12px;color:var(--dim)}
+.gear{background:none;border:none;font-size:20px;padding:4px 6px;border-radius:10px}
+.gear.on{background:#e5e9f2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h2{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 small{font-weight:400;color:var(--dim);font-size:12px}
+.sub{font-size:14px;font-weight:700;margin:12px 0 4px}
+.dim{color:var(--dim)}.sm{font-size:12px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.acc{color:var(--acc)}
+.num{font-variant-numeric:tabular-nums}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px;color:var(--dim);padding:4px 0;border-radius:10px}
+.tab i{font-style:normal;font-size:18px;line-height:1.2}
+.tab.on{color:var(--acc);font-weight:700}
+.datebar{display:flex;gap:6px;align-items:center;margin-top:4px}
+.btn-ic{width:42px;height:44px;border-radius:11px;background:#fff;border:1px solid var(--line);font-size:14px}
+.datefield{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px;height:44px;padding:0 12px;background:#fff;border:1px solid var(--line);border-radius:11px;font-weight:700}
+.datefield input{border:none;background:none;color:var(--dim);font-size:13px;max-width:140px;font-weight:400}
+.seg{display:flex;background:#e6eaf2;border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;min-width:0;border:none;background:none;border-radius:8px;padding:8px 2px;color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button.on{background:#fff;color:var(--text);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg+.seg{margin-top:6px}
+.stepper{display:flex;align-items:center;gap:5px;justify-content:flex-end}
+.stepper button{min-width:42px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;padding:0 3px}
+.stepper input{width:92px;height:44px;text-align:center;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:10px;background:#fff}
+.stepper input:focus,.txt:focus{outline:2px solid var(--acc);outline-offset:1px}
+.field{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f6}
+.field:last-child{border:none}
+.lbl{color:var(--dim);font-size:14px}
+.txt{width:100%;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.chips button{min-width:40px;height:36px;padding:0 7px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--dim)}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn{display:block;width:100%;min-height:48px;border:none;border-radius:12px;background:var(--acc);color:#fff;font-size:16px;font-weight:700;margin-top:10px;padding:6px 10px}
+.btn:disabled{background:#9ca3af}
+.btn.sec{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.btn.dan{background:#fff;color:var(--bad);border:1px solid #fecaca}
+.btn.ghost{background:#f1f3f7;color:var(--text);font-weight:400;font-size:15px;min-height:42px}
+.btn.sm{display:inline-block;width:auto;min-height:32px;padding:0 12px;font-size:13px;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f6;font-size:14px}
+.row:last-child{border:none}
+.row>b{text-align:right;font-variant-numeric:tabular-nums}
+.li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;width:100%;padding:10px 2px;background:none;border:none;border-bottom:1px solid #eef1f6;text-align:left}
+.li:last-child{border:none}
+.li .no{color:var(--dim);font-size:13px}
+.li .sv{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.li .ed{color:var(--acc);font-size:13px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:#f6f8fb;border-radius:12px;padding:10px}
+.kpi span{display:block;font-size:12px;color:var(--dim)}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi small{font-size:12px;color:var(--dim)}
+.chart svg,.bars svg{display:block;width:100%;height:auto}
+.chartinfo{min-height:24px;display:flex;gap:8px;align-items:baseline;font-size:14px;margin-top:4px;flex-wrap:wrap}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .wk{text-align:center;font-size:12px;color:var(--dim)}
+.dcell{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f6f8fb;border:1px solid #e9edf4;border-radius:9px;font-size:13px;padding:0}
+.dcell.l1{background:#dbeafe}.dcell.l2{background:#93c5fd}.dcell.l3{background:#3b82f6;color:#fff}.dcell.l4{background:#1e40af;color:#fff}
+.dcell.today{border-color:var(--acc);font-weight:700}
+.dcell.sel{outline:2px solid var(--text);outline-offset:1px}
+.dcell .blk{position:absolute;top:0;left:18%;right:18%;height:3px;border-radius:0 0 3px 3px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{padding:6px 3px;text-align:right;border-bottom:1px solid #eef1f6;font-variant-numeric:tabular-nums;font-weight:400}
+.tbl th{color:var(--dim);font-size:12px}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td.hl{background:var(--soft);font-weight:700}
+.empty{padding:14px 0;text-align:center;color:var(--dim);font-size:14px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:var(--soft);color:var(--acc)}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center}
+.modal[hidden]{display:none}
+.sheet{width:100%;max-width:600px;max-height:90vh;overflow-y:auto;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 8px;font-size:18px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));z-index:50;max-width:92vw;padding:10px 16px;text-align:center;background:#111827;color:#fff;border-radius:12px;font-size:14px;opacity:0;transform:translate(-50%,10px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast small{display:block;margin-top:2px;font-size:12px;opacity:.8}
+.plate{display:inline-block;min-width:34px;text-align:center;padding:3px 6px;margin:2px;border-radius:6px;background:#1f2937;color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+.plate b{font-weight:700}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div class="app" id="screen"></div>
-<nav class="menu"><div class="win"><div class="cmds" id="menu"></div></div></nav>
-<button class="restbadge" id="restBadge" hidden onclick="screen='battle';render()">休息中 <b>0:00</b></button>
-<button class="restbadge btl" id="btlBadge" hidden onclick="screen='battle';render();window.scrollTo(0,0)">⚔ 戰鬥中</button>
-<div class="modal" id="modal" hidden><div class="win" id="modalWin"></div></div>
+<div class="app">
+  <header class="top"><h1>力量曲線</h1><div class="right"><span class="sync" id="syncTxt"></span><button class="gear" id="gear" data-act="setScreen" aria-label="設定">⚙</button></div></header>
+  <main id="screen"></main>
+</div>
+<nav class="tabs" id="tabs"></nav>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal" hidden><div class="sheet" id="modalWin"></div></div>
 <script>
-// ================= 核心資料與計算（與原版相同，資料完全相容） =================
+// ================= 常數 =================
+const LIFTS = ['squat','bench','deadlift'];
+const LIFT_NAME = { squat:'深蹲', bench:'臥推', deadlift:'硬舉' };
+// RPE 表（%1RM 對照，次數 1–10 × RPE 6–10）；RPE 5、5.5 以線性外推補上
 const RPE_TABLE = {
   10:[100,95.5,92.2,89.2,86.3,83.7,81.1,78.6,76.2,73.9], 9.5:[97.8,93.9,90.7,87.8,85.0,82.4,79.9,77.4,75.1,72.8],
   9:[95.5,92.2,89.2,86.3,83.7,81.1,78.6,76.2,73.9,71.7], 8.5:[93.9,90.7,87.8,85.0,82.4,79.9,77.4,75.1,72.8,70.7],
@@ -177,19 +118,19 @@ const RPE_TABLE = {
   7:[89.2,86.3,83.7,81.1,78.6,76.2,73.9,71.7,69.4,67.4], 6.5:[87.8,85.0,82.4,79.9,77.4,75.1,72.8,70.7,68.6,66.7],
   6:[86.3,83.7,81.1,78.6,76.2,73.9,71.7,69.4,67.4,65.6],
 };
-const MAIN_LIFTS = { squat:{label:'深蹲'}, bench:{label:'臥推'}, deadlift:{label:'硬舉'} };
-const LIFTS = ['squat','bench','deadlift'];
+RPE_TABLE[5.5] = RPE_TABLE[6].map((v,i) => +(2*v - RPE_TABLE[6.5][i]).toFixed(1));
+RPE_TABLE[5] = RPE_TABLE[5.5].map((v,i) => +(2*v - RPE_TABLE[6][i]).toFixed(1));
+const RPE_OPTS = ['', 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 const BLOCK_TYPES = {
-  accumulation:{label:'累積期',color:'#58d858',pct:[65,80]}, intensification:{label:'強化期',color:'#b088f8',pct:[75,87]},
-  peaking:{label:'巔峰期',color:'#f89838',pct:[85,95]}, deload:{label:'減量週',color:'#a8b0e0',pct:[55,70]},
-  test:{label:'測試／比賽',color:'#f8d030',pct:[90,105]},
+  accumulation:{label:'累積期',color:'#16a34a',pct:[65,80]}, intensification:{label:'強化期',color:'#7c3aed',pct:[75,87]},
+  peaking:{label:'巔峰期',color:'#ea580c',pct:[85,95]}, deload:{label:'減量週',color:'#94a3b8',pct:[55,70]},
+  test:{label:'測試／高強度',color:'#ca8a04',pct:[90,105]},
 };
-const WD = ['日','一','二','三','四','五','六'];
-const RPE_SKILLS = [
-  {v:'',n:'不計'}, {v:6,n:'試探'}, {v:7,n:'穩擊'}, {v:7.5,n:'穩擊+'}, {v:8,n:'強擊'}, {v:8.5,n:'強擊+'},
-  {v:9,n:'奮力'}, {v:9.5,n:'捨身'}, {v:10,n:'極限'},
-];
+const METRIC_COLOR = { e1rm:'#2563eb', top:'#ea580c', vol:'#16a34a' };
+const LB = 2.20462;
 
+// ================= 基本工具 =================
+const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,'0');
 const fmtDate = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const todayStr = () => fmtDate(new Date());
@@ -197,64 +138,88 @@ const parseDate = s => new Date(s+'T00:00:00');
 const addDays = (s,n) => { const d = parseDate(s); d.setDate(d.getDate()+n); return fmtDate(d); };
 const daysBetween = (a,b) => Math.round((parseDate(b)-parseDate(a))/86400000);
 const getMonday = s => { const d = parseDate(s), w = d.getDay(); d.setDate(d.getDate()+((w===0?-6:1)-w)); return fmtDate(d); };
+const WD = ['日','一','二','三','四','五','六'];
 const wd = s => WD[parseDate(s).getDay()];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const round1 = x => Math.round(x*10)/10;
-const roundTo = (x,s) => Math.round(x/s)*s;
-const fmtNum = n => Math.round(n).toLocaleString();
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-
-function pctFor(reps, rpe) { const t = RPE_TABLE[rpe]; if (!t) return null; return t[Math.min(Math.max(Math.round(reps),1),10)-1]; }
-function calcE1RM(w, r, rpe) { return w / ((pctFor(r,rpe) ?? pctFor(r,8))/100); }
-const rowVolume = r => r.weight*r.reps*r.sets;
-const cardVolume = c => c.rows.reduce((s,r)=>s+rowVolume(r),0);
-function cardBestE1RM(c) {
-  if (c.category!=='main') return null;
-  const w = c.rows.filter(r=>r.rpe!=null); if (!w.length) return null;
-  return round1(Math.max(...w.map(r=>calcE1RM(r.weight,r.reps,r.rpe))));
-}
-const liftCards = k => entries.filter(c=>c.category==='main'&&c.lift===k);
-function refE1RM(k, upto, win=42) {
-  upto = upto||todayStr(); const from = addDays(upto,-win);
-  let best=null, fb=null, fbD='';
-  liftCards(k).forEach(c => { if (c.date>upto) return; const e = cardBestE1RM(c); if (e==null) return;
-    if (c.date>from) { if (best==null||e>best) best=e; } else if (c.date>fbD) { fbD=c.date; fb=e; } });
-  return best ?? fb;
-}
-function allTimeBest(k) { let b=null; liftCards(k).forEach(c=>{ const e=cardBestE1RM(c); if (e!=null&&(!b||e>b.val)) b={val:e,date:c.date}; }); return b; }
-function repBest(k, n) { let b=null; liftCards(k).forEach(c=>c.rows.forEach(r=>{ if (r.reps>=n&&(!b||r.weight>b.weight)) b={weight:r.weight,date:c.date}; })); return b; }
-function rowInol(r, ref) { if (!ref) return 0; const p = Math.min(r.weight/ref*100,99); return r.reps*r.sets/(100-p); }
-function hardSets(r, ref) { if (r.rpe!=null) return r.rpe>=7?r.sets:0; return (ref&&r.weight/ref>=0.7)?r.sets:0; }
-function linSlope(pts) { const n=pts.length; if (n<2) return null; const mx=pts.reduce((s,p)=>s+p.x,0)/n, my=pts.reduce((s,p)=>s+p.y,0)/n;
-  let a=0,b=0; pts.forEach(p=>{a+=(p.x-mx)*(p.y-my); b+=(p.x-mx)**2;}); return b?a/b:null; }
-function dots(total, bw, sex) {
-  const c = sex==='female' ? [-57.96288,13.6175032,-0.1126655495,0.0005158568,-0.0000010706] : [-307.75076,24.0900756,-0.1918759221,0.0007391293,-0.000001093];
-  const b = Math.min(Math.max(bw,40), sex==='female'?150:210);
-  return total*500/(c[0]+c[1]*b+c[2]*b**2+c[3]*b**3+c[4]*b**4);
-}
-function migrateLegacyEntries(raw) {
+const SHORT = d => d.slice(5).replace('-','/');
+const LONG = d => d.replace(/-/g,'/');
+const numFmt = v => (Math.round(v*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});
+const fmtN = v => Math.abs(v)>=10000 ? (v/1000).toFixed(1)+'k' : numFmt(v);
+const migrateLegacy = raw => {
   if (!Array.isArray(raw)) return [];
-  if (!raw.some(e=>!Array.isArray(e.rows))) return raw;
+  if (!raw.some(e => !Array.isArray(e.rows))) return raw;
   const out = [];
   raw.forEach(e => {
     if (Array.isArray(e.rows)) { out.push(e); return; }
-    let c = out.find(x=>x.date===e.date&&x.category===e.category&&(e.category==='main'?x.lift===e.lift:x.exerciseName===e.exerciseName));
-    if (!c) { c = {id:e.id||uid(), date:e.date, category:e.category, lift:e.category==='main'?e.lift:null, exerciseName:e.category==='accessory'?e.exerciseName:null, rows:[]}; out.push(c); }
-    c.rows.push({id:(e.id||uid())+'_'+c.rows.length, weight:e.weight, reps:e.reps, sets:e.sets||1, rpe:e.rpe!=null?e.rpe:null});
+    let c = out.find(x => x.date===e.date && x.category===e.category && (e.category==='main' ? x.lift===e.lift : x.exerciseName===e.exerciseName));
+    if (!c) { c = { id:e.id||uid(), date:e.date, category:e.category, lift:e.category==='main'?e.lift:null, exerciseName:e.category==='accessory'?e.exerciseName:null, rows:[] }; out.push(c); }
+    c.rows.push({ id:(e.id||uid())+'_'+c.rows.length, weight:e.weight, reps:e.reps, sets:e.sets||1, rpe:e.rpe!=null?e.rpe:null });
   });
   return out;
+};
+
+// ================= 單位 =================
+const U = () => profile.unit==='lb' ? 'lb' : 'kg';
+const toD = kg => { const v = U()==='lb' ? kg*LB : kg; return Math.round(v*10)/10; };   // 儲存(kg) → 顯示
+const toKg = v => { const x = U()==='lb' ? v/LB : v; return Math.round(x*100)/100; };    // 顯示 → 儲存(kg)
+const STEP = () => U()==='lb' ? [5,10] : [2.5,5];
+const incr = () => U()==='lb' ? 5 : 2.5;                                                  // 重量的最小增量（顯示單位）
+const fwNum = kg => numFmt(toD(kg));
+const fw = kg => `${fwNum(kg)} ${U()}`;
+const roundInc = v => Math.round(v/incr())*incr();
+
+// ================= 計算 =================
+const pctFor = (reps, rpe) => { const t = RPE_TABLE[rpe]; if (!t) return null; return t[Math.min(Math.max(Math.round(reps),1),10)-1]; };
+// 估算 1RM：有 RPE 用 RPE 表，沒有 RPE 用 Epley；只取 1–10 下的組
+function e1rmOf(w, r, rpe) {
+  if (r<1 || r>10) return null;
+  if (rpe!=null && rpe!=='') { const p = pctFor(r, +rpe); if (p) return w/(p/100); }
+  return w*(1+r/30);
 }
-const sortedBlocks = () => [...blocks].sort((a,b)=>a.start.localeCompare(b.start));
-const blockEnd = b => addDays(b.start, b.weeks*7-1);
-const blockAt = d => blocks.find(b=>d>=b.start&&d<=blockEnd(b))||null;
-const blockWeek = (b,d) => Math.floor(daysBetween(b.start,d)/7)+1;
-const blockLabel = b => b.name || BLOCK_TYPES[b.type].label;
+const rowVolume = r => r.weight*r.reps*r.sets;
+const cardVolume = c => c.rows.reduce((s,r) => s+rowVolume(r), 0);
+function cardE1(c) {
+  if (c.category!=='main') return null;
+  let b = null;
+  c.rows.forEach(r => { const e = e1rmOf(r.weight, r.reps, r.rpe); if (e!=null && (b==null || e>b)) b = e; });
+  return b==null ? null : round1(b);
+}
+const liftCards = k => entries.filter(c => c.category==='main' && c.lift===k);
+function refE1RM(k, upto, win=42) {
+  upto = upto || todayStr(); const from = addDays(upto,-win);
+  let best=null, fb=null, fbD='';
+  liftCards(k).forEach(c => { if (c.date>upto) return; const e = cardE1(c); if (e==null) return;
+    if (c.date>from) { if (best==null || e>best) best = e; } else if (c.date>fbD) { fbD = c.date; fb = e; } });
+  return best ?? fb;
+}
+function allTimeBest(k) { let b=null; liftCards(k).forEach(c => { const e=cardE1(c); if (e!=null && (!b || e>b.val)) b={val:e,date:c.date}; }); return b; }
+function repBest(k, n) { let b=null; liftCards(k).forEach(c => c.rows.forEach(r => { if (r.reps>=n && (!b || r.weight>b.weight)) b={weight:r.weight,date:c.date}; })); return b; }
+const curLifts = () => LIFTS.map(k => refE1RM(k) || 0);
+const curTotal = () => { const c = curLifts(); return c.every(Boolean) ? c.reduce((a,b)=>a+b,0) : null; };
+function curBW() {
+  const l = profile.bwLog || [];
+  if (l.length) return [...l].sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0].kg;
+  return profile.bodyweight || null;
+}
+function linSlope(pts) {
+  const n = pts.length; if (n<2) return null;
+  const mx = pts.reduce((s,p)=>s+p.x,0)/n, my = pts.reduce((s,p)=>s+p.y,0)/n;
+  let a=0, b=0; pts.forEach(p => { a += (p.x-mx)*(p.y-my); b += (p.x-mx)**2; });
+  return b ? a/b : null;
+}
 
-// ================= 狀態與儲存 =================
-let entries = [], profile = { bodyweight:null, sex:'male', heroName:'', joinBoard:false, equip:{} }, blocks = [];
-let docRef = null, saveTimer = null, user = null, syncText = '本機模式';
-let screen = 'status';
-
+// ================= 狀態 =================
+let entries = [], profile = { sex:'male', unit:'kg', bodyweight:null, bwLog:[] }, blocks = [];
+let docRef = null, saveTimer = null, user = null, syncText = '本機';
+let screen = 'rec';
+let DR = { cat:'main', key:'squat', w:20, reps:5, sets:1, rpe:'' };     // 記錄草稿（重量為顯示單位）
+let recDate = todayStr();
+let DS = { cat:'main', key:'squat', metric:'e1rm', range:90, selD:null };
+let LG = { ym:todayStr().slice(0,7), sel:todayStr() };
+let TC = { lift:'squat', reps:5, rpe:8, manual:null };                  // 目標重量計算
+let ED = null, EB_ID = null;
 const firebaseConfig = {
   apiKey:"AIzaSyCqYNDIkdcL4z8C831J6Y2kopfinKjSziE", authDomain:"power-curve-bfb71.firebaseapp.com", projectId:"power-curve-bfb71",
   storageBucket:"power-curve-bfb71.firebasestorage.app", messagingSenderId:"100155224305", appId:"1:100155224305:web:3f116ee493692400c57950",
@@ -262,1048 +227,617 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
 
+function normProfile(p) {
+  const x = Object.assign({ sex:'male', unit:'kg', bodyweight:null, bwLog:[] }, p || {});
+  if (!Array.isArray(x.bwLog)) x.bwLog = [];
+  if (x.sex!=='female') x.sex = 'male';
+  if (x.unit!=='lb') x.unit = 'kg';
+  return x;
+}
 function loadLocal() {
-  try { entries = migrateLegacyEntries(JSON.parse(localStorage.getItem('pl_entries')||'[]')); } catch { entries = []; }
-  try { profile = Object.assign({bodyweight:null,sex:'male',heroName:'',joinBoard:false}, JSON.parse(localStorage.getItem('pl_profile')||'{}')); } catch {}
-  try { const b = JSON.parse(localStorage.getItem('pl_blocks')||'[]'); blocks = Array.isArray(b)?b:[]; } catch { blocks = []; }
+  try { entries = migrateLegacy(JSON.parse(localStorage.getItem('pl_entries')||'[]')); } catch { entries = []; }
+  try { profile = normProfile(JSON.parse(localStorage.getItem('pl_profile')||'{}')); } catch { profile = normProfile({}); }
+  try { const b = JSON.parse(localStorage.getItem('pl_blocks')||'[]'); blocks = Array.isArray(b) ? b : []; } catch { blocks = []; }
 }
 auth.onAuthStateChanged(async u => {
   user = u;
-  if (!u) { docRef = null; syncText = '本機模式'; loadLocal(); render(); return; }
+  if (!u) { docRef = null; syncText = '本機'; loadLocal(); render(); return; }
   docRef = db.collection('powerCurveEntries').doc(u.uid);
   try {
     const snap = await docRef.get();
     if (snap.exists && snap.data().entries) {
       const d = snap.data();
-      entries = migrateLegacyEntries(d.entries);
-      profile = d.profile ? Object.assign({ heroName:'', joinBoard:false }, d.profile, { bodyweight:d.profile.bodyweight??null, sex:d.profile.sex||'male' }) : profile;
+      entries = migrateLegacy(d.entries);
+      profile = normProfile(d.profile);
       blocks = Array.isArray(d.blocks) ? d.blocks : blocks;
     } else { loadLocal(); if (entries.length) save(); }
     syncText = '雲端同步';
-  } catch { syncText = '連線失敗・本機模式'; loadLocal(); }
+  } catch { syncText = '連線失敗・本機'; loadLocal(); }
   render();
 });
 function save() {
-  entries.sort((a,b)=>a.date.localeCompare(b.date));
+  entries.sort((a,b) => a.date.localeCompare(b.date));
   localStorage.setItem('pl_entries', JSON.stringify(entries));
   localStorage.setItem('pl_profile', JSON.stringify(profile));
   localStorage.setItem('pl_blocks', JSON.stringify(blocks));
   if (!docRef) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try { await docRef.set({ entries, profile, blocks, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); syncText = '雲端同步'; syncBoard(); }
+    try { await docRef.set({ entries, profile, blocks, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); syncText = '雲端同步'; }
     catch { syncText = '同步失敗'; }
+    render();
   }, 500);
 }
 function login() { const p = new firebase.auth.GoogleAuthProvider(); auth.signInWithPopup(p).catch(() => auth.signInWithRedirect(p)); }
 
-// ================= RPG 數值 =================
-const lvExp = L => 250*(L-1)*(L-1);
-function rpgState() {
-  const exp = Math.floor(entries.reduce((s,c)=>s+cardVolume(c),0)/10);
-  let L = 1; while (exp >= lvExp(L+1)) L++;
-  const cur = LIFTS.map(k => refE1RM(k) || 0);
-  const total = cur.every(Boolean) ? cur[0]+cur[1]+cur[2] : null;
-  const power = total && profile.bodyweight ? dots(total, profile.bodyweight, profile.sex) : null;
-  return { exp, L, cur, total, power };
+// ================= 共用 =================
+let TOAST_T = null;
+function toast(main, sub) {
+  const el = $('toast');
+  el.innerHTML = esc(main) + (sub ? `<small>${esc(sub)}</small>` : '');
+  el.classList.add('show');
+  clearTimeout(TOAST_T); TOAST_T = setTimeout(() => el.classList.remove('show'), 2400);
 }
-// ---- 依三項比例的職業鑑定 ----
-// 一般力量選手的三項占比（深蹲／臥推／硬舉）
-const TYPICAL_SHARE = { male:[0.36,0.24,0.40], female:[0.37,0.21,0.42] };
-const JOBS = {
-  balanced: { name:'全能戰士', type:'均衡型', desc:'三項比例接近一般力量選手，沒有明顯短板。', adv:'維持均衡，按週期同時推進三項；想突破就挑最接近下一稱號的一項加重。' },
-  squat:    { name:'鐵壁守衛', type:'深蹲特化', desc:'深蹲明顯突出，下肢與軀幹剛性是你的武器。', adv:'臥推和硬舉相對落後，可以把硬舉頻率提到每週 2 次，臥推加入暫停臥推。' },
-  bench:    { name:'重槍騎士', type:'臥推特化', desc:'臥推明顯突出，上半身推力是你的武器。', adv:'下肢是成長空間最大的地方，深蹲與硬舉加一點訓練量，總和會進步最快。' },
-  deadlift: { name:'破城者', type:'硬舉特化', desc:'硬舉明顯突出，後鏈與握力是你的武器。', adv:'深蹲和臥推相對落後，深蹲可加入暫停深蹲或前蹲，臥推提高頻率。' },
-  weakBench:    { name:'大地巨人', type:'下肢型', desc:'深蹲和硬舉都強，臥推是弱點。', adv:'臥推頻率提高到每週 3 次，加入窄握臥推、啞鈴臥推補強三頭與胸。' },
-  weakSquat:    { name:'狂戰士', type:'拉推型', desc:'臥推和硬舉都強，深蹲是弱點。', adv:'加入暫停深蹲、前蹲，強化股四頭與軀幹剛性，並檢查深蹲技術。' },
-  weakDeadlift: { name:'聖堂騎士', type:'蹲推型', desc:'深蹲和臥推都強，硬舉是弱點。', adv:'加入羅馬尼亞硬舉、赤字硬舉，強化後鏈與起槓速度，也檢查握力。' },
-};
-function evaluate(cur, sex) {
-  const [sq, bp, dl] = cur;
-  if (!sq || !bp || !dl) return null;
-  const tot = sq + bp + dl, typ = TYPICAL_SHARE[sex==='female'?'female':'male'];
-  const rel = [sq, bp, dl].map((v,i) => v/tot/typ[i]); // 1 = 一般比例
-  const TH = 0.05;
-  const strong = rel.map(r => r > 1+TH), weak = rel.map(r => r < 1-TH);
-  const ns = strong.filter(Boolean).length, nw = weak.filter(Boolean).length;
-  const weakKey = ['weakSquat','weakBench','weakDeadlift'], strongKey = ['squat','bench','deadlift'];
-  let job;
-  if (ns >= 2 || (nw === 1 && ns === 0)) job = JOBS[weakKey[rel.indexOf(Math.min(...rel))]];
-  else if (ns === 1) job = JOBS[strongKey[strong.indexOf(true)]];
-  else job = JOBS.balanced;
-  const jobKey = Object.keys(JOBS).find(k => JOBS[k] === job);
-  const WEAK_ADV = ['深蹲：加入暫停深蹲、前蹲，強化股四頭與軀幹剛性。','臥推：頻率提高到每週 3 次，加入窄握臥推、啞鈴臥推補強三頭與胸。','硬舉：加入羅馬尼亞硬舉、赤字硬舉，強化後鏈、起槓速度與握力。'];
-  const weakList = [0,1,2].filter(i => weak[i]);
-  const advice = weakList.length ? weakList.map(i => WEAK_ADV[i]).join('<br>') : job.adv;
-  const grade = rel.map(r => r > 1+TH ? ['強項','green'] : r < 1-TH ? ['弱項','red'] : ['標準','dim']);
-  return { job, jobKey, rel, grade, advice, ratios: { bpSq: bp/sq, dlSq: dl/sq } };
-}
-function jobOf(sq, bp, dl) { const ev = evaluate([sq,bp,dl], profile.sex); return ev ? ev.job.name : '見習冒險者'; }
-function radarSvg(rel, size) {
-  const c = 60, R = 46, ang = [-90, 30, 150].map(a => a*Math.PI/180);
-  const pt = (r, i) => `${(c + r*Math.cos(ang[i])).toFixed(1)},${(c + r*Math.sin(ang[i])).toFixed(1)}`;
-  const scale = v => R * Math.max(0.15, Math.min(1, 0.6 + (v-1)*2));
-  const ring = k => [0,1,2].map(i => pt(R*k, i)).join(' ');
-  const labels = ['深蹲','臥推','硬舉'], pos = [[c, 8], [c+R+4, c+R*0.5+12], [c-R-4, c+R*0.5+12]];
-  return `<svg viewBox="0 0 120 124" width="${size}" style="display:block;margin:0 auto">
-    <polygon points="${ring(1)}" fill="none" stroke="#3a4a9a"/><polygon points="${ring(0.6)}" fill="none" stroke="#a8b0e0" stroke-dasharray="3 2"/>
-    ${[0,1,2].map(i=>`<line x1="${c}" y1="${c}" x2="${pt(R,i).split(',')[0]}" y2="${pt(R,i).split(',')[1]}" stroke="#3a4a9a"/>`).join('')}
-    <polygon points="${rel.map((v,i)=>pt(scale(v),i)).join(' ')}" fill="rgba(248,208,48,.35)" stroke="#f8d030" stroke-width="2"/>
-    ${labels.map((l,i)=>`<text x="${pos[i][0]}" y="${pos[i][1]}" fill="#f4f4f4" font-size="10" text-anchor="${i===0?'middle':i===1?'end':'start'}">${l}</text>`).join('')}
-  </svg>`;
-}
-function rankOf(p) {
-  return p >= 530 ? ['傳說','#f89838'] : p >= 470 ? ['秘銀','#78d8f8'] : p >= 400 ? ['黃金','#f8d030'] :
-         p >= 320 ? ['白銀','#d8dce8'] : p >= 250 ? ['青銅','#c88850'] : ['見習','#a8b0e0'];
-}
-const heroName = () => (profile.heroName || (user && user.displayName ? user.displayName.split(' ')[0] : '勇者'));
-
-// ================= 像素圖 =================
-const SPRITES = {
-  squat: { name:'岩石巨像', pal:{g:'#606878',G:'#9098a8',r:'#f83838'},
-    px:["....gggggg....","...gGGGGGGg...","..gGrGGGGrGg..","..gGGGGGGGGg..",".ggGGgggggGgg.","gGGGGGGGGGGGGg","gGgGGGGGGGGgGg","gGg.gGGGGg.gGg","ggg.gGGGGg.ggg","....gGggGg....","...ggg..ggg...","...ggg..ggg..."] },
-  bench: { name:'熔岩幼龍', pal:{r:'#a82818',O:'#f87828',y:'#f8f048',w:'#f8f8f8',R:'#c83828',o:'#f8c860'},
-    px:["..r........r..","..rr......rr..","...rOOOOOOr...","..OOyOOOOyOO..","..OOOOOOOOOO..","...OOwwwwOO...",".RR.OOOOOO.RR.","RRRROOooOORRRR","RR..OOooOO..RR","....OOooOO....","...OO....OO...","..OOO....OOO.."] },
-  deadlift: { name:'深淵鬼王', pal:{k:'#e8e8e8',P:'#8838b8',y:'#f8f048',w:'#f8f8f8'},
-    px:[".k..........k.",".kk........kk.","..kPPPPPPPPk..","..PPyPPPPyPP..","..PPPPPPPPPP..","..PwPwPwPwPP..","...PPPPPPPP...",".PPPPPPPPPPPP.","PP.PPPPPPPP.PP","P..PP....PP..P","...PP....PP...","..PPP....PPP.."] },
-  acc: { name:'荒野狼', pal:{b:'#384878',B:'#7888b8',y:'#f8e048',k:'#181818'},
-    px:["..b.......b...","..bb.....bb...","..bBBBBBBBb...",".bBByBBBByBb..",".bBBBBBBBBBb..","..bBBkkkBBb...","...bBBBBBb....","..bBBBBBBBBbbb",".bBBBBBBBBBBbb",".bBb.bBb.bBb..",".bb..bb..bb..."] },
-};
-function sprite(key, size) {
-  const s = SPRITES[key], h = s.px.length, w = Math.max(...s.px.map(r=>r.length));
-  let r = '';
-  s.px.forEach((row,y) => [...row].forEach((ch,x) => { if (s.pal[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${s.pal[ch]}"/>`; }));
-  return `<svg class="sprite" viewBox="0 0 ${w} ${h}" width="${size}" height="${size*h/w}" shape-rendering="crispEdges">${r}</svg>`;
-}
-const monKey = c => c.category==='main' ? c.lift : 'acc';
-const exLabel = c => c.category==='main' ? MAIN_LIFTS[c.lift].label : c.exerciseName;
-
-// ---- 勇者外觀：依性別與三項總和變化 ----
-const TITLES = ['新手','村民','見習生','民兵','士兵','劍士','戰士','騎士','精英騎士','聖騎士','劍聖','英雄','傳說英雄','半神','戰神','泰坦','神話','星辰之力','天地主宰','超越者'];
-function titleOf(total) {
-  const i = Math.min(TITLES.length-1, Math.floor((total||0)/50));
-  const next = i < TITLES.length-1 ? (i+1)*50 : null;
-  return { name:TITLES[i], next, nextName: next ? TITLES[i+1] : null };
-}
-// 外觀每一級距一階，共 20 階：男 50kg、女 30kg 一階
-const TIER_STEP = { male:50, female:30 };
-const tierOf = (total, sex) => Math.min(19, Math.floor((total||0) / TIER_STEP[sex==='female'?'female':'male']));
-const tierCut = (i, sex) => i * TIER_STEP[sex==='female'?'female':'male'];
-const TIER_NAME = ['布衣','練習服','旅人裝','旅人斗篷裝','皮甲','硬皮甲','鎖子甲','精鋼鎖甲','鋼鐵鎧','重鋼鎧',
-  '騎士鎧','近衛騎士鎧','黃金鎧','皇家黃金鎧','赤炎鎧','獄炎鎧','秘銀鎧','星辰秘銀鎧','傳說神裝','創世神裝'];
-const WEAPON_NAME = ['空手','空手・護腕','木棒','硬木棍','短刀','匕首','鐵劍','精鋼劍','鐵劍與圓盾','鋼劍與圓盾',
-  '大劍與騎士盾','巨劍與騎士盾','蒼鋼大劍','冰晶大劍','炎之劍','獄炎劍','黃金炎劍','星光劍','聖劍','創世聖劍'];
-const BASE_PAL = [
-  { t:'#d83838', a:'#f8c890', b:'#2848a8', k:'#583818', p:'#505060', L:'#a86830' },
-  { t:'#58a838', a:'#f8c890', b:'#5a4028', k:'#583818', p:'#606878', n:'#a86830', L:'#f8d030' },
-  { t:'#a86830', a:'#f8c890', b:'#384878', k:'#583818', p:'#3868c8', n:'#683818', W:'#c8c8d8', L:'#f8d030' },
-  { t:'#909aa8', a:'#f8c890', b:'#384878', k:'#505060', p:'#3868c8', n:'#683818', W:'#d8dce8', H:'#a87818', L:'#f8d030' },
-  { t:'#c0c8d8', a:'#c0c8d8', b:'#283868', k:'#606878', p:'#d83838', n:'#683818', W:'#e8ecf4', H:'#a87818', S:'#a86830', E:'#d8dce8', m:'#c0c8d8', L:'#d83838' },
-  { t:'#3858c8', a:'#c0c8d8', b:'#283868', k:'#606878', p:'#d83838', n:'#683818', W:'#e8ecf4', H:'#e8b830', S:'#3858c8', E:'#f8d030', m:'#c0c8d8', c:'#c83838', L:'#f8d030' },
-  { t:'#e8b830', a:'#c0c8d8', b:'#283868', k:'#a87818', p:'#d83838', n:'#683818', W:'#78a8f8', H:'#e8b830', S:'#e8b830', E:'#c83838', m:'#e8b830', c:'#c83838', L:'#c83838' },
-  { t:'#d83818', a:'#e8b830', b:'#401818', k:'#a87818', p:'#f89838', n:'#401818', W:'#f89838', F:'#f8f048', H:'#e8b830', S:'#a01818', E:'#f8d030', m:'#d83818', c:'#401818', L:'#f8d030' },
-  { t:'#78d8f8', a:'#c0e8f8', b:'#1a2a6a', k:'#4898c8', p:'#f89838', n:'#1a2a6a', W:'#f8d030', F:'#f89838', H:'#f8d030', S:'#78d8f8', E:'#f8f8f8', m:'#78d8f8', c:'#8838b8', y:'#f8d030', L:'#f8d030' },
-  { t:'#f8f8f8', a:'#f8e8a8', b:'#e8b830', k:'#f8d030', p:'#f89838', n:'#e8b830', W:'#f8f8f8', F:'#a8f8f8', H:'#f8d030', S:'#f8f8f8', E:'#f8d030', m:'#f8f8f8', c:'#f8d030', y:'#f8f048', L:'#78d8f8' },
-];
-// 每階的「半階強化」：靴子升級、腰帶、劍身 +1、細節變色
-const ODD_TWEAK = [ {}, {W:'#a8d8f8'}, {}, {}, {}, {c:'#8838b8'}, {W:'#a8f8f8'}, {F:'#f8f8f8'}, {c:'#f8d030'}, {F:'#f8d030', W:'#f8f8f8'} ];
-const TIER_PAL = Array.from({length:20}, (_,i) => Object.assign({}, BASE_PAL[i>>1], i%2 ? Object.assign({ k:'#f8d030' }, ODD_TWEAK[i>>1]) : {}));
-// ---- 武器：每階 4 種，可選任何已解鎖階級 ----
-const WEAPON_TYPES = { sword:'劍', axe:'斧', spear:'槍', hammer:'錘' };
-const WEAPON_MAT = ['','練習','木','硬木','銅','青銅','鐵','精鋼','鋼','重鋼','騎士','近衛','蒼鋼','冰晶','炎','獄炎','黃金','星光','聖','創世'];
-// 職業 → 可用武器（第一個是專精武器）與專精武器名稱、專精特效色
-const JOB_WEAPONS = {
-  balanced:     { types:['sword','axe','spear','hammer'], sig:'勇者之劍', color:'#f8f8f8' },
-  squat:        { types:['hammer','sword'],  sig:'鎮地錘', color:'#c0c8d8' },
-  bench:        { types:['spear','sword'],   sig:'騎槍',   color:'#78d8f8' },
-  deadlift:     { types:['axe','hammer'],    sig:'破城斧', color:'#f85858' },
-  weakBench:    { types:['hammer','axe'],    sig:'巨岩錘', color:'#c88850' },
-  weakSquat:    { types:['axe','spear'],     sig:'狂戰斧', color:'#f89838' },
-  weakDeadlift: { types:['sword','spear'],   sig:'聖堂劍', color:'#f8d030' },
-  novice:       { types:['sword','axe','spear','hammer'], sig:null, color:'#ffffff' },
-};
-const jobKeyOf = (sq, bp, dl, sex) => { const ev = evaluate([sq,bp,dl], sex); return ev ? ev.jobKey : 'novice'; };
-const myJobKey = () => jobKeyOf(...LIFTS.map(k => refE1RM(k)||0), profile.sex);
-const isSig = (type, job) => job !== 'novice' && JOB_WEAPONS[job].types[0] === type;
-const weaponName = (type, wt, job) => wt <= 0 ? '空手' : WEAPON_MAT[wt] + (job && isSig(type, job) && JOB_WEAPONS[job].sig ? '・' + JOB_WEAPONS[job].sig : WEAPON_TYPES[type]);
-// 取得實際裝備：沒選過就自動用最高階；力量掉階時自動降到可用的最高階
-function equipOf(total, sex, eq, job) {
-  const max = tierOf(total, sex);
-  eq = eq || {}; job = job || 'novice';
-  const allowed = JOB_WEAPONS[job].types;
-  const type = allowed.includes(eq.type) ? eq.type : allowed[0];
-  return { armor: Math.min(max, eq.armor ?? max), wt: Math.min(max, eq.wt ?? max), type, max, job, sig: isSig(type, job) };
-}
-function heroPx(sex, bodyTier, armorTier, wt, type) {
-  const tier = armorTier >> 1, odd = armorTier % 2;
-  const W = 22, OY = 4, H = 16 + OY, g = Array.from({length:H}, () => Array(W).fill('.'));
-  const put = (x,y,ch) => { y += OY; if (x>=0&&x<W&&y>=0&&y<H) g[y][x] = ch; };
-  const stamp = (rows, ox, oy) => rows.forEach((r,y) => [...r].forEach((ch,x) => { if (ch!=='.') put(ox+x, oy+y, ch); }));
-  // 槓鈴依真實力量
-  const BR = 16;
-  for (let x = 1; x < BR; x++) put(x, 1, 'w');
-  const plates = 1 + Math.floor(bodyTier/5);
-  for (let i = 0; i < plates; i++) for (let y = 0; y < 3; y++) { put(i, y, 'p'); put(BR-i, y, 'p'); }
-  let head = sex==='female'
-    ? ['..hhhhhh..','.hhhhhhhh.','.hhsssshh.','.hsessesh.','.h.ssss.h.']
-    : ['...hhhh...','..hhhhhh..','..hssssh..','..sesses..','...ssss...'];
-  if (armorTier >= 8) head = head.map((r,i) => i < 2 ? r.replace(/h/g,'m') : r);
-  stamp(head, 5, 3);
-  if (armorTier >= 16) stamp(['..y.yy.y..'], 5, 2);
-  // 體型依真實力量
-  const thin = ['...a.tttt.a...','...a.tttt.a...','...s.tttt.s...','.....tttt.....','.....bbbb.....','....bb..bb....','....bb..bb....','...kkk..kkk...'];
-  const mid  = ['...aattttaa...','...a.tttt.a...','...s.tttt.s...','....tttttt....','....bbbbbb....','....bb..bb....','....bb..bb....','...kkk..kkk...'];
-  const buff = ['..aattttttaa..','.aaa.tttt.aaa.','.ss..tttt..ss.','....tttttt....','....bbbbbb....','...bbb..bbb...','...bbb..bbb...','..kkkk..kkkk..'];
-  const huge = ['.aaattttttaaa.','aaaatttttttaaa','ss..tttttt..ss','...tttttttt...','....bbbbbb....','...bbb..bbb...','...bbb..bbb...','..kkkk..kkkk..'];
-  let body = (bodyTier >= 14 ? huge : bodyTier >= 8 ? buff : bodyTier >= 4 ? mid : thin).slice();
-  if (armorTier >= 10) body = body.map((r,i) => i < 5 ? 'c' + r.slice(1,13) + 'c' : r);
-  if (odd) body[4] = body[4].replace(/b/g,'L');
-  stamp(body, 3, 8);
-  const hr = 10, row = body[2], wx = 3 + row.lastIndexOf('s') + 1, lx = 3 + row.indexOf('s');
-  // 盾
-  if (armorTier >= 8) {
-    const sx = lx - 3, big = armorTier >= 10;
-    for (let y = hr-2; y <= hr+(big?2:1); y++) for (let x = sx; x < sx+3; x++) put(x, y, 'S');
-    put(sx+1, hr-1, 'E'); if (big) put(sx+1, hr, 'E');
-  }
-  // 武器
-  if (wt >= 1) {
-    const len = Math.min(10, 3 + Math.floor(wt/2)), wide = wt >= 10, fire = wt >= 14;
-    const blade = i => fire && i % 2 ? 'F' : 'W';
-    if (type === 'sword') {
-      put(wx, hr+1, 'n'); put(wx, hr, 'n');
-      if (wt >= 6) [-1,0,1].forEach(d => put(wx+d, hr-1, 'H'));
-      for (let i = 0; i < len; i++) { const y = hr-2-i; put(wx, y, blade(i)); if (wide) put(wx+1, y, blade(i)); }
-    } else if (type === 'axe') {
-      for (let i = -1; i <= len; i++) put(wx, hr-i, 'n');
-      const top = hr - len, hh = wide ? 4 : 3, hw = wide ? 3 : 2;
-      for (let y = 0; y < hh; y++) for (let x = 1; x <= hw; x++) put(wx+x, top+y, x===hw && fire ? 'F' : 'W');
-      if (wt >= 6) put(wx, top, 'H');
-    } else if (type === 'spear') {
-      const sl = len + 3;
-      for (let i = -2; i < sl; i++) put(wx, hr-i, 'n');
-      const tip = hr - sl;
-      put(wx, tip, 'W'); put(wx, tip-1, 'W'); [-1,1].forEach(d => put(wx+d, tip, wide ? blade(1) : 'W')); if (wide) put(wx, tip-2, 'W');
-      if (wt >= 6) { put(wx-1, tip+2, 'H'); put(wx+1, tip+2, 'H'); }
-      if (fire) put(wx, tip-1, 'F');
-    } else if (type === 'hammer') {
-      for (let i = -1; i < len; i++) put(wx, hr-i, 'n');
-      const top = hr - len - 2, hw = wide ? 5 : 4;
-      for (let y = 0; y < 3; y++) for (let x = 0; x < hw; x++) put(wx - 1 + x, top + y, y===1 && wt >= 6 ? (fire ? 'F' : 'H') : 'W');
-    }
-  }
-  return g.map(r => r.join(''));
-}
-// eq：{armor, wt, type}；不傳就是自動最高階
-function heroSprite(sex, total, size, eq, job) {
-  const e = equipOf(total, sex, eq, job);
-  const pal = Object.assign({ h: sex==='female' ? '#783818' : '#3a2410', s:'#f8c890', e:'#101010', w:'#c8c8d8' }, TIER_PAL[e.armor]);
-  const wp = TIER_PAL[e.wt]; ['W','F','H','n'].forEach(k => { if (wp[k]) pal[k] = wp[k]; });
-  if (!pal.n) pal.n = '#a86830'; if (!pal.W) pal.W = '#c8c8d8';
-  if (e.sig && e.wt >= 1) { pal.H = JOB_WEAPONS[e.job].color; pal.n = JOB_WEAPONS[e.job].color; }
-  SPRITES['_hero'] = { pal, px: heroPx(sex, e.max, e.armor, e.wt, e.type) };
-  const svg = sprite('_hero', size);
-  return e.armor >= 18 ? svg.replace('class="sprite"', 'class="sprite aura"') : svg;
-}
-
-// ================= 音效與震動 =================
-let actx = null;
-function beep(notes, type='square', len=.09) {
-  try {
-    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
-    notes.forEach((f,i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime+i*len;
-      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.05,t); g.gain.exponentialRampToValueAtTime(.001,t+len*1.2);
-      o.connect(g).connect(actx.destination); o.start(t); o.stop(t+len*1.3); });
-  } catch {}
-}
-const SFX = { cursor:()=>beep([1200],'square',.03), hit:()=>beep([220,110],'sawtooth',.05), crit:()=>beep([880,440,220],'sawtooth',.05),
-  ok:()=>beep([660,990],'square',.06), win:()=>beep([523,523,523,659,784,659,784,1047],'square',.11), lv:()=>beep([784,988,1175,1568],'triangle',.12),
-  rest:()=>beep([523,659,784,659,523],'triangle',.15) };
-function buzz(strong) {
-  const H = window.Capacitor?.Plugins?.Haptics;
-  if (H) H.impact({ style: strong ? 'HEAVY' : 'LIGHT' }).catch(()=>{});
-  else if (navigator.vibrate) navigator.vibrate(strong ? [30,30,50] : 12);
-}
-
-// ================= 共用 UI =================
-const $ = id => document.getElementById(id);
-const win = (title, body, extra='') => `<div class="win" ${extra}>${title?`<div class="win-t">${title}</div>`:''}${body}</div>`;
-const bar = (v, max, cls='') => `<div class="bar ${cls}"><div style="width:${Math.max(0,Math.min(100,max?v/max*100:0))}%"></div></div>`;
 function openModal(html) { $('modalWin').innerHTML = html; $('modal').hidden = false; }
 function closeModal() { $('modal').hidden = true; }
-$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
-function lvUpFx(L) {
-  const d = document.createElement('div'); d.className = 'lvup'; d.innerHTML = `<span style="font-size:30px;text-align:center;padding:0 16px">${L}</span>`;
-  document.body.appendChild(d); setTimeout(()=>d.remove(), 1700); SFX.lv(); buzz(true);
+function render() {
+  $('syncTxt').textContent = syncText;
+  $('gear').classList.toggle('on', screen==='set');
+  $('tabs').innerHTML = [['rec','✎','記錄'],['log','📅','日誌'],['data','📈','數據'],['tools','🧮','工具']]
+    .map(([k,i,l]) => `<button class="tab${screen===k?' on':''}" data-act="tab" data-v="${k}"><i>${i}</i>${l}</button>`).join('');
+  ({ rec:renderRec, log:renderLog, data:renderData, tools:renderTools, set:renderSettings })[screen]();
 }
-
-const MENU = [['status','狀態'],['battle','戰鬥'],['log','日誌'],['map','地圖'],['intel','情報'],['board','英雄榜']];
-function renderMenu() {
-  $('menu').innerHTML = MENU.map(([k,l]) => `<button class="cmd${screen===k?' sel':''}" data-go="${k}">${l}</button>`).join('');
-}
-$('menu').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return;
-  screen = b.dataset.go; SFX.cursor(); render(); window.scrollTo(0,0); });
-function render() { renderMenu(); ({status:renderStatus, battle:renderBattleSelect, log:renderLog, map:renderMap, intel:renderIntel, board:renderBoard})[screen](); drawBtlBadge(); }
-// ================= 狀態畫面 =================
-function renderStatus() {
-  const s = rpgState();
-  const rk = s.power != null ? rankOf(s.power) : null;
-  const statRows = LIFTS.map((k,i) => {
-    const best = allTimeBest(k);
-    return `<div class="row"><span>${['STR 力量','POW 爆發','VIT 韌性'][i]}<span class="dim">（${MAIN_LIFTS[k].label}）</span></span>
-      <span class="gold big" style="font-size:22px">${s.cur[i] ? Math.round(s.cur[i]) : '—'}</span></div>
-      <div class="row" style="font-size:12px"><span class="dim">最高 ${best ? best.val : '—'}</span>${bar(s.cur[i], best?best.val:1, 'mp')}</div>`;
-  }).join('');
-  const items = [];
-  LIFTS.forEach(k => [1,3,5].forEach(n => { const b = repBest(k,n); if (b) items.push(`<div class="row"><span>◆ ${MAIN_LIFTS[k].label}之證・${n}RM</span><span class="gold">${b.weight}kg</span></div>`); }));
-  const days = new Set(entries.map(c=>c.date)), from28 = addDays(todayStr(),-28);
-  const recent = [...days].filter(d=>d>from28).length;
-  const blk = blockAt(todayStr());
-  const sumNow = s.cur.reduce((a,b)=>a+b,0), tt = titleOf(sumNow);
-  $('screen').innerHTML =
-    win(esc(heroName()), `<div class="hero-box">${heroSprite(profile.sex, sumNow, 84, profile.equip, myJobKey())}
-      <div style="flex:1">
-        <div class="gold" style="font-size:22px">「${tt.name}」</div>
-        <div class="row" style="font-size:13px"><span>職業</span><span>${jobOf(...s.cur)}</span></div>
-        <div class="row" style="font-size:13px"><span>防具</span><span>${TIER_NAME[equipOf(sumNow, profile.sex, profile.equip, myJobKey()).armor]}</span></div>
-        <div class="row" style="font-size:13px"><span>武器</span><span>${(e=>(e.sig&&e.wt?'★ ':'')+weaponName(e.type,e.wt,e.job))(equipOf(sumNow, profile.sex, profile.equip, myJobKey()))}</span></div>
-        <button class="cmd sel" style="margin-top:4px" onclick="openArmory()">更換裝備<small>軍械庫</small></button>
-        <div class="row" style="font-size:14px"><span>戰力</span><span style="color:${rk?rk[1]:'#a8b0e0'}">${s.power!=null ? Math.round(s.power)+'・'+rk[0] : '— 未鑑定'}</span></div>
-      </div></div>`) +
-    win('能力值', statRows + `<div class="row" style="margin-top:6px"><span>三項總和</span><span class="gold">${sumNow ? round1(sumNow)+'kg' : '—'}</span></div>
-      <button class="cmd" onclick="openTitles()">稱號一覽<small>查看所有稱號與外觀</small></button>
-      ${tt.next ? `<div class="row" style="font-size:13px"><span class="dim">下一稱號「${tt.nextName}」</span><span class="dim">還差 ${round1(tt.next-sumNow)}kg</span></div>${bar(sumNow-(tt.next-50), 50, 'exp')}` : '<div class="gold">已達最高稱號</div>'}`) +
-    evalWin(s.cur) +
-    (blk ? win('目前章節', `<div class="row"><span style="color:${BLOCK_TYPES[blk.type].color}">${esc(blockLabel(blk))}</span><span>第 ${blockWeek(blk,todayStr())} / ${blk.weeks} 週</span></div>
-      <div class="row" style="font-size:13px"><span class="dim">建議強度 ${BLOCK_TYPES[blk.type].pct.join('–')}%</span></div>`) : '') +
-    win('道具袋', items.length ? items.join('') : '<div class="dim">還沒有任何證物。打倒怪物就會掉落。</div>') +
-    win('冒險紀錄', `<div class="row"><span>出擊天數</span><span>${days.size} 天</span></div>
-      <div class="row"><span>近 28 天</span><span>${recent} 天</span></div>
-      <div class="row"><span>累積總傷害</span><span class="gold">${fmtNum(entries.reduce((a,c)=>a+cardVolume(c),0))}</span></div>`) +
-    win('系統', `<div class="cmds">
-      <button class="cmd" onclick="openProfile()">體重與性別<small>${profile.bodyweight ? profile.bodyweight+'kg' : '未設定'}・${profile.sex==='female'?'女':'男'}</small></button>
-      <button class="cmd" onclick="${user ? 'auth.signOut()' : 'login()'}">${user ? '登出' : 'Google 登入'}<small>${esc(syncText)}</small></button>
-    </div>`);
-}
-function openProfile() {
-  openModal(`<div class="win-t">鑑定所</div>
-    <div>體重 kg</div><input class="txt" id="mBw" type="number" step="0.1" inputmode="decimal" value="${profile.bodyweight??''}">
-    <div>性別</div><select class="txt" id="mSex"><option value="male"${profile.sex!=='female'?' selected':''}>男</option><option value="female"${profile.sex==='female'?' selected':''}>女</option></select>
-    <div class="cmds" style="margin-top:8px"><button class="cmd" onclick="saveProfile()">儲存</button><button class="cmd" onclick="closeModal()">取消</button></div>`);
-}
-function saveProfile() { const v = parseFloat($('mBw').value); profile.bodyweight = v>0?v:null; profile.sex = $('mSex').value; save(); closeModal(); SFX.ok(); render(); }
-
-// ================= 戰鬥 =================
-const B = { active:false };
-function lastCard(cat, key, before) {
-  return entries.filter(c => c.category===cat && (cat==='main'?c.lift===key:c.exerciseName===key) && c.date<before)
-    .sort((a,b)=>b.date.localeCompare(a.date))[0] || null;
-}
-function renderBattleSelect() {
-  if (B.active) { renderBattle(); return; }
-  const today = todayStr();
-  const opt = (cat, key, label, sk) => {
-    const p = lastCard(cat, key, today);
-    const t = entries.find(c => c.date===today && c.category===cat && (cat==='main'?c.lift===key:c.exerciseName===key));
-    const brief = c => c.rows.map(r=>`${r.weight}×${r.reps}${r.sets>1?'×'+r.sets:''}`).join('、');
-    const sub = t ? `今天已 ${t.rows.length} 組：${brief(t)}` : p ? `上次 ${p.date.slice(5)}：${brief(p)}` : '初次遭遇';
-    return `<button class="cmd" style="display:flex;gap:10px;align-items:center" data-cat="${cat}" data-key="${esc(key)}">${sprite(sk,40)}<span>${esc(label)}<small>${sub}</small></span></button>`;
-  };
-  const accs = {};
-  entries.filter(c=>c.category==='accessory').forEach(c => { if (!accs[c.exerciseName] || c.date>accs[c.exerciseName]) accs[c.exerciseName] = c.date; });
-  const accList = Object.keys(accs).sort((a,b)=>accs[b].localeCompare(accs[a]));
-  $('screen').innerHTML =
-    win('', `<div class="msg" style="min-height:0">怪物出現了！要挑戰哪一隻？</div>`) +
-    win('主線頭目', `<div id="pick">${LIFTS.map(k => opt('main', k, `${SPRITES[k].name}（${MAIN_LIFTS[k].label}）`, k)).join('')}</div>`) +
-    win('野外怪物', `<div id="pick2">${accList.map(n => opt('accessory', n, `${n}`, 'acc')).join('') || '<div class="dim">還沒遇過野外怪物。</div>'}
-      <button class="cmd" onclick="newAcc()">＋ 新的怪物<small>輸入輔助動作名稱</small></button></div>`);
-  $('screen').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => startBattle(b.dataset.cat, b.dataset.key));
-}
-function newAcc() {
-  openModal(`<div class="win-t">新的怪物</div><div>輔助動作名稱</div><input class="txt" id="mAcc" placeholder="例如 划船" enterkeyhint="go">
-    <div class="cmds" style="margin-top:8px"><button class="cmd" onclick="const v=$('mAcc').value.trim(); if(v){closeModal(); startBattle('accessory', v);}">挑戰</button><button class="cmd" onclick="closeModal()">取消</button></div>`);
-  setTimeout(()=>$('mAcc') && $('mAcc').focus(), 50);
-}
-function todayCardOf(cat, key) {
-  const d = todayStr();
-  return entries.find(c => c.date===d && c.category===cat && (cat==='main'?c.lift===key:c.exerciseName===key)) || null;
-}
-function startBattle(cat, key) {
-  const today = todayStr(), prev = lastCard(cat, key, today), t = todayCardOf(cat, key);
-  const lastRow = (t && t.rows.slice(-1)[0]) || (prev && prev.rows[0]);
-  Object.assign(B, { active:true, cat, key, sk: cat==='main'?key:'acc',
-    name: cat==='main' ? SPRITES[key].name : key+'之狼',
-    hpMax: prev ? Math.max(1, Math.round(cardVolume(prev))) : 2000,
-    dealt: t ? Math.round(cardVolume(t)) : 0,
-    topPrev: prev ? Math.max(...prev.rows.map(r=>r.weight)) : 0,
-    w: lastRow ? lastRow.weight : 20, rpe: lastRow && lastRow.rpe!=null ? lastRow.rpe : '',
-    reps:0, sets:1, fatigue:0, lastMsg:'' });
-  B.won = B.dealt >= B.hpMax;
-  screen = 'battle'; beep([392,370,349,330],'square',.07);
-  render();
-  say([`${B.name} 出現了！`, prev ? `上次留下的血量是 ${fmtNum(B.hpMax)}。` : '這是第一次交手。']);
-}
-const curDmg = () => Math.round(B.w) * B.reps;
-const hpLeft = () => Math.max(0, B.hpMax - B.dealt - curDmg()*(B.sets||1));
-const setsDone = () => { const t = todayCardOf(B.cat, B.key); return t ? t.rows.reduce((a,r)=>a+r.sets,0) : 0; };
-const fmtRow = r => `${r.weight}kg × ${r.reps}${r.sets>1?' × '+r.sets+'組':''}${r.rpe!=null?' @'+r.rpe:''}`;
-const setLabel = () => `${B.w}kg × ${B.reps}${B.sets>1?' × '+B.sets+'組':''}${B.rpe!==''?' @'+B.rpe:''}`;
-// 這一組對應「上次同一組」的紀錄，用來並排比較
-function prevRows() { const p = lastCard(B.cat, B.key, todayStr()); return p ? p : null; }
-function prevRowForNow() {
-  const p = prevRows(); if (!p) return null;
-  const t = todayCardOf(B.cat, B.key), i = t ? t.rows.length : 0;
-  return p.rows[Math.min(i, p.rows.length-1)] || null;
-}
-function renderBattle() {
-  const sum = LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), t = todayCardOf(B.cat, B.key), done = setsDone();
-  const p = prevRows(), pr = prevRowForNow(), ti = t ? t.rows.length : 0;
-  const eq = equipOf(sum, profile.sex, profile.equip, myJobKey());
-  const atkName = !eq.wt ? '👊 出拳' : {sword:'⚔ 揮劍',axe:'🪓 劈斧',spear:'➶ 突刺',hammer:'🔨 重錘'}[eq.type];
-  $('screen').innerHTML =
-    win('', `<div class="row"><span>${esc(B.name)}</span><span class="dim" id="hpNum">HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}</span></div>
-      <div class="bar"><div id="hpBar" style="width:${Math.max(0,Math.min(100,hpLeft()/B.hpMax*100))}%"></div></div>`) +
-    `<div class="arena" id="arena">
-       <div class="fighter" id="heroF">${heroSprite(profile.sex, sum, 84, profile.equip, myJobKey())}</div>
-       <div class="fighter" id="monF">${sprite(B.sk, 120)}</div>
-     </div>` +
-    // ---- 1. 這一組要記什麼：全部欄位放在最上面，不用捲動 ----
-    win(`第 ${done+1} 組`, `
-      ${pr ? `<button class="prevhint" id="usePrev">上次第 ${Math.min(ti, p.rows.length-1)+1} 組 ${fmtRow(pr)}<small>點一下照上次填入（${p.date.slice(5)}）</small></button>`
-            : '<div class="dim" style="font-size:13px;margin-bottom:6px">第一次練這個動作，先設定重量與次數。</div>'}
-      <div class="param"><span>重量</span><div class="step sm">
-        <button data-w="-5">−5</button><button data-w="-2.5">−2.5</button>
-        <input id="wIn" class="txt wIn" type="number" inputmode="decimal" step="0.5" min="0" value="${B.w}">
-        <button data-w="2.5">+2.5</button><button data-w="5">+5</button></div></div>
-      <div class="param"><span>次數</span><div class="step sm">
-        <button data-r="-5">−5</button><button data-r="-1">−1</button>
-        <input id="rIn" class="txt wIn" type="number" inputmode="numeric" step="1" min="0" value="${B.reps}">
-        <button data-r="1">+1</button><button data-r="5">+5</button></div></div>
-      <div class="param"><span style="font-size:13px">同重量<br>組數</span><div class="step sm">
-        <button data-s="-1">−</button><b id="setsB">${B.sets}</b><button data-s="1">＋</button></div></div>
-      <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:13px">RPE</span>
-        <div class="chips" style="flex:1;justify-content:flex-start">${RPE_SKILLS.map(s=>`<button data-rpe="${s.v}" class="${String(s.v)===String(B.rpe)?'on':''}">${s.v===''?'—':s.v}</button>`).join('')}</div></div>`) +
-    `<button class="endset" id="endBtn" ${B.reps?'':'disabled'}>✓ 記錄這一組<small id="endSub">${B.reps ? setLabel() : '先輸入次數'}</small></button>` +
-    `<button class="atk" id="atk">${atkName}<small id="atkSub">${B.reps ? `已完成 ${B.reps} 下・${fmtNum(curDmg())} 傷害` : '每做完一下點一次，或直接輸入次數'}</small></button>` +
-    // ---- 2. 今天 vs 上次：記錄時就看得到上一次 ----
-    win('這次 / 上次', `<div class="cmp">
-        <div><div class="cmp-h">今天</div>${t && t.rows.length ? t.rows.map((r,i)=>`<div class="cmp-r${i===ti?' now':''}">${i+1}. ${fmtRow(r)}</div>`).join('') : '<div class="dim" style="font-size:13px">還沒有紀錄</div>'}
-          <div class="cmp-r now">${done+1}. <span class="gold">${B.reps?setLabel():'進行中…'}</span></div></div>
-        <div><div class="cmp-h">上次 ${p?p.date.slice(5):''}</div>${p ? p.rows.map((r,i)=>`<div class="cmp-r${i===Math.min(ti,p.rows.length-1)?' now':''}" data-pv="${i}">${i+1}. ${fmtRow(r)}</div>`).join('') : '<div class="dim" style="font-size:13px">沒有情報</div>'}</div>
-      </div>${p?'<div class="dim" style="font-size:12px;margin-top:4px">點右側任一組可直接照它填入</div>':''}`) +
-    win('', `<div class="msg" id="msg"></div>`) +
-    `<div id="restBox"></div>` +
-    // ---- 3. 不離開戰鬥也能查資料、換動作 ----
-    win('', `<div class="cmds"><button class="cmd" onclick="openPeek()">查看情報<small>紀錄・曲線・配重表</small></button>
-      <button class="cmd" onclick="switchMon()">換動作<small>不離開戰鬥</small></button>
-      <button class="cmd" onclick="flee()">收工<small>離開戰鬥</small></button></div>`);
-  $('atk').addEventListener('pointerdown', e => { e.preventDefault(); attack(); });
-  $('endBtn').onclick = endTurn;
-  if ($('usePrev')) $('usePrev').onclick = () => applyPrev(pr);
-  $('wIn').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v >= 0) { B.w = v; updEnd(); } });
-  $('rIn').addEventListener('input', e => { const v = parseInt(e.target.value); B.reps = v > 0 ? Math.min(999, v) : 0; updEnd(); });
-  $('screen').querySelectorAll('[data-w]').forEach(b => b.onclick = () => { B.w = Math.max(0, round1((parseFloat($('wIn').value)||0)+parseFloat(b.dataset.w))); $('wIn').value = B.w; SFX.cursor(); buzz(false); updEnd(); });
-  $('screen').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { B.reps = Math.max(0, Math.min(999, B.reps+parseInt(b.dataset.r))); $('rIn').value = B.reps; SFX.cursor(); buzz(false); updEnd(); });
-  $('screen').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { B.sets = Math.max(1, B.sets+parseInt(b.dataset.s)); $('setsB').textContent = B.sets; SFX.cursor(); updEnd(); });
-  $('screen').querySelectorAll('[data-rpe]').forEach(b => b.onclick = () => { B.rpe = b.dataset.rpe===''?'':parseFloat(b.dataset.rpe);
-    $('screen').querySelectorAll('[data-rpe]').forEach(x => x.classList.toggle('on', x===b)); SFX.cursor(); updEnd(); });
-  if (p) $('screen').querySelectorAll('[data-pv]').forEach(el => el.onclick = () => applyPrev(p.rows[+el.dataset.pv]));
-  if (B.won && !B.reps) $('monF').style.opacity = .25;
-  $('msg').textContent = B.lastMsg || '';
-  drawRest();
-}
-// 照上次填入：重量、次數、組數、RPE 一次帶入
-function applyPrev(r) {
-  if (!r) return;
-  B.w = r.weight; B.reps = r.reps; B.sets = r.sets || 1; B.rpe = r.rpe==null ? '' : r.rpe;
-  SFX.ok(); buzz(false); renderBattle();
-  say([`照上次的招式：${fmtRow(r)}`, '做完就按「記錄這一組」。']);
-}
-function updEnd() {
-  const e = $('endBtn'); if (!e) return;
-  e.disabled = !B.reps;
-  $('endSub').textContent = B.reps ? setLabel() : '先輸入次數';
-  $('atkSub').textContent = B.reps ? `已完成 ${B.reps} 下・${fmtNum(curDmg())} 傷害` : '每做完一下點一次，或直接輸入次數';
-  if ($('rIn') && document.activeElement !== $('rIn')) $('rIn').value = B.reps;
-  if ($('hpNum')) $('hpNum').textContent = `HP ${fmtNum(hpLeft())}/${fmtNum(B.hpMax)}`;
-  if ($('hpBar')) $('hpBar').style.width = Math.max(0,Math.min(100,hpLeft()/B.hpMax*100)) + '%';
-  const nowRow = $('screen').querySelector('.cmp .cmp-r.now .gold');
-  if (nowRow) nowRow.textContent = B.reps ? setLabel() : '進行中…';
-  drawBtlBadge();
-}
-let typeTimer = null;
-function say(lines) {
-  const text = lines.join('\n'); B.lastMsg = text;
-  const el = $('msg'); if (!el) return;
-  clearInterval(typeTimer); let i = 0; el.textContent = '';
-  typeTimer = setInterval(() => { el.textContent = text.slice(0, ++i); if (i % 2) beep([900],'square',.015); if (i >= text.length) clearInterval(typeTimer); }, 28);
-  el.onclick = () => { clearInterval(typeTimer); el.textContent = text; };
-}
-function attack() {
-  if (REST.endAt) endRest(true); // 開始下一組就自動結束休息
-  const w = parseFloat($('wIn').value); if (w >= 0) B.w = w;
-  B.reps++;
-  const crit = B.topPrev > 0 && B.w > B.topPrev, dmg = Math.round(B.w), wasAlive = hpLeft() > 0;
-  const hero = $('heroF'), mon = $('monF'), ar = $('arena');
-  const eq = equipOf(LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), profile.sex, profile.equip, myJobKey());
-  hero.className = 'fighter'; void hero.offsetWidth; hero.classList.add('swing-' + (eq.wt ? eq.type : 'sword'));
-  setTimeout(() => {
-    weaponFx(eq, crit, mon, ar);
-    mon.classList.remove('knock'); void mon.offsetWidth; mon.classList.add('knock');
-    const d = document.createElement('div'); d.className = 'dmg' + (crit?' crit':''); d.textContent = dmg;
-    d.style.right = (10+Math.random()*20)+'%'; d.style.top = (15+Math.random()*25)+'%'; ar.appendChild(d); setTimeout(()=>d.remove(), 700);
-  }, eq.type==='hammer' ? 200 : 120);
-  updEnd();
-  const lines = [`${heroName()} ${!eq.wt?'出拳':{sword:'揮劍',axe:'劈斧',spear:'突刺',hammer:'砸下重錘'}[eq.type]}！第 ${B.reps} 下`, crit ? `會心一擊！${B.name} 受到 ${dmg} 點傷害！` : `${B.name} 受到 ${dmg} 點傷害。`];
-  if (wasAlive && hpLeft() <= 0) lines.push(`${B.name} 搖搖欲墜……按「記錄這一組」給牠最後一擊！`);
-  say(lines);
-}
-function snap() {
-  const pr = {}; LIFTS.forEach(k => { const b = allTimeBest(k); pr[k] = { e: b?b.val:0, r: [1,3,5,8].map(n => { const x = repBest(k,n); return x?x.weight:0; }) }; });
-  return { sum: LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), pr };
-}
-function endTurn() {
-  if (!B.reps) return;
-  const w = parseFloat($('wIn').value); if (w >= 0) B.w = w;
-  const before = snap(), date = todayStr();
-  let card = todayCardOf(B.cat, B.key);
-  if (!card) { card = { id:uid(), date, category:B.cat, lift:B.cat==='main'?B.key:null, exerciseName:B.cat==='accessory'?B.key:null, rows:[] }; entries.push(card); }
-  card.rows.push({ id:uid(), weight:B.w, reps:B.reps, sets:B.sets, rpe: B.rpe===''?null:parseFloat(B.rpe) });
-  save(); // 立即寫入本機與雲端
-  const after = snap(), wasAlive = B.hpMax - B.dealt > 0;
-  B.dealt += curDmg() * B.sets;
-  const lines = [`第 ${setsDone()} 組完成！${setLabel()} 已記錄。`];
-  if (B.cat === 'main') {
-    const a = after.pr[B.key], b = before.pr[B.key], nm = MAIN_LIFTS[B.key].label;
-    if (b.e && a.e > b.e) lines.push(`★ 獲得傳說道具「${nm}之魂 e1RM ${a.e}kg」！`);
-    [1,3,5,8].forEach((n,i) => { if (b.r[i] && a.r[i] > b.r[i]) lines.push(`◆ 獲得「${nm}之證・${n}RM ${a.r[i]}kg」！`); });
-  }
-  B.reps = 0; B.sets = 1;
-  const killed = wasAlive && hpLeft() <= 0;
-  if (killed) { B.won = true; lines.unshift(`${B.name} 被打倒了！`); }
-  startRest(); // 休息立刻開始計時
-  renderBattle(); say(lines);
-  if (killed) { $('monF').classList.add('dead'); SFX.win(); buzz(true); } else SFX.ok();
-  const tb = tierOf(before.sum, profile.sex), ta = tierOf(after.sum, profile.sex);
-  if (Math.floor(after.sum/50) > Math.floor(before.sum/50)) setTimeout(() => lvUpFx(`稱號晉升「${titleOf(after.sum).name}」`), killed ? 1200 : 500);
-  if (ta > tb) setTimeout(() => lvUpFx(`解鎖新裝備：${TIER_NAME[ta]}與 4 種${WEAPON_MAT[ta]}武器`), killed ? 3000 : 2300);
-}
-
-// ---- 組間休息：以結束時間戳計時，切頁、鎖屏、切到背景都不會停 ----
-const REST = { endAt:0, max:0, timer:null };
-function startRest() {
-  const max = B.cat === 'main' ? 180 : 90;
-  REST.endAt = Date.now() + max*1000; REST.max = max;
-  localStorage.setItem('pq_rest', JSON.stringify({ endAt:REST.endAt, max }));
-  scheduleRestNotice();
-  runRestTimer();
-}
-function restLeft() { return Math.max(0, Math.ceil((REST.endAt - Date.now())/1000)); }
-function runRestTimer() {
-  clearInterval(REST.timer);
-  REST.timer = setInterval(() => {
-    if (!REST.endAt) return clearInterval(REST.timer);
-    if (restLeft() <= 0) { endRest(); SFX.rest(); buzz(true); if (screen==='battle') say(['休息結束，體力完全恢復！', '開始下一組吧。']); return; }
-    drawRest();
-  }, 250);
-  drawRest();
-}
-function drawRest() {
-  const box = $('restBox'), badge = $('restBadge');
-  const l = restLeft(), txt = `${Math.floor(l/60)}:${pad(l%60)}`;
-  if (badge) { badge.hidden = !REST.endAt || screen === 'battle'; badge.querySelector('b').textContent = txt; syncBadgePad(); }
-  if (!box) return;
-  if (!REST.endAt || screen !== 'battle') { box.innerHTML = ''; return; }
-  if (!$('restT')) box.innerHTML = win('組間休息', `<div class="row"><span>體力恢復中</span><span class="gold big" id="restT"></span></div><div class="bar mp"><div id="restBar"></div></div>
-    <div class="cmds" style="margin-top:6px"><button class="cmd" onclick="restAdj(-30)">−30 秒</button><button class="cmd" onclick="restAdj(30)">＋30 秒</button>
-    <button class="cmd" onclick="endRest(true)">跳過休息</button></div>`);
-  $('restT').textContent = txt;
-  $('restBar').style.width = ((REST.max - l)/REST.max*100) + '%';
-}
-function restAdj(n) {
-  REST.endAt = Math.max(Date.now()+1000, REST.endAt + n*1000); REST.max = Math.max(REST.max, restLeft());
-  localStorage.setItem('pq_rest', JSON.stringify({ endAt:REST.endAt, max:REST.max })); scheduleRestNotice(); SFX.cursor(); drawRest();
-}
-function endRest(silent) {
-  REST.endAt = 0; clearInterval(REST.timer); localStorage.removeItem('pq_rest'); cancelRestNotice();
-  if ($('restBox')) $('restBox').innerHTML = ''; if ($('restBadge')) $('restBadge').hidden = true; syncBadgePad();
-}
-// App 在背景時用本地通知提醒（需安裝 @capacitor/local-notifications，沒裝就略過）
-function scheduleRestNotice() {
-  const LN = window.Capacitor?.Plugins?.LocalNotifications; if (!LN) return;
-  LN.cancel({ notifications:[{ id:7001 }] }).catch(()=>{});
-  LN.schedule({ notifications:[{ id:7001, title:'休息結束', body:'體力完全恢復，開始下一組！', schedule:{ at:new Date(REST.endAt) } }] }).catch(()=>{});
-}
-function cancelRestNotice() { const LN = window.Capacitor?.Plugins?.LocalNotifications; if (LN) LN.cancel({ notifications:[{ id:7001 }] }).catch(()=>{}); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && REST.endAt) { if (restLeft() <= 0) { endRest(); SFX.rest(); } else drawRest(); } });
-(function resumeRest() { try { const r = JSON.parse(localStorage.getItem('pq_rest')||'null'); if (r && r.endAt > Date.now()) { REST.endAt = r.endAt; REST.max = r.max; setTimeout(runRestTimer, 0); } else localStorage.removeItem('pq_rest'); } catch {} })();
-
-// ---- 不離開戰鬥的情報視窗：歷史紀錄、曲線、配重表、今天其他動作 ----
-let peekTab = 'hist';
-function openPeek(tab) {
-  if (tab) peekTab = tab;
-  const cards = entries.filter(c => c.category===B.cat && (B.cat==='main'?c.lift===B.key:c.exerciseName===B.key))
-    .sort((a,b)=>b.date.localeCompare(a.date));
-  const past = cards.filter(c => c.date < todayStr()).slice(0,6);
-  let body = '';
-  if (peekTab === 'hist') {
-    body = past.length ? past.map(c => `<div style="margin:8px 0 2px">
-        <div class="row" style="font-size:14px"><span class="gold">${c.date.slice(5)}（${wd(c.date)}）</span><span class="dim">${fmtNum(cardVolume(c))}${cardBestE1RM(c)!=null?'・e1RM '+cardBestE1RM(c)+'kg':''}</span></div>
-        ${c.rows.map((r,i)=>`<div class="cmp-r" data-ap="${c.id}:${r.id}">${i+1}. ${fmtRow(r)}</div>`).join('')}</div>`).join('')
-      : '<div class="dim">還沒有過去的紀錄。</div>';
-    body += '<div class="dim" style="font-size:12px;margin-top:6px">點任一組可照它填入現在這一組</div>';
-  } else if (peekTab === 'chart') {
-    const pts = cards.filter(c=>cardBestE1RM(c)!=null || B.cat!=='main')
-      .map(c => ({ d:c.date, v: B.cat==='main' ? cardBestE1RM(c) : Math.max(...c.rows.map(r=>r.weight)) }))
-      .filter(x=>x.v!=null).sort((a,b)=>a.d.localeCompare(b.d));
-    body = pts.length ? pixelChart(pts, '#78d8f8') + `<div class="dim" style="font-size:12px">${B.cat==='main'?'推測極限':'最重'}・共 ${pts.length} 次</div>`
-      : '<div class="dim">紀錄還不夠畫出曲線。</div>';
-  } else if (peekTab === 'plate') {
-    const e1 = B.cat==='main' ? refE1RM(B.key) : null;
-    body = e1 ? `<div class="row"><span>推測極限</span><span class="gold">${round1(e1)}kg</span></div>
-      <div class="scroll"><table class="tbl"><tr><th>次數</th>${[7,8,9].map(r=>`<th>@${r}</th>`).join('')}</tr>
-      ${[1,2,3,4,5,6,8].map(n=>`<tr><td>${n} 下</td>${[7,8,9].map(r=>`<td class="${r===8?'gold':''}">${roundTo(e1*pctFor(n,r)/100,2.5)}</td>`).join('')}</tr>`).join('')}</table></div>
-      <div class="dim" style="font-size:12px;margin-top:4px">點表格中的重量可直接填入</div>` : '<div class="dim">主線動作記錄一組帶 RPE 的頂組後解鎖配重表。</div>';
-  } else {
-    const td = entries.filter(c => c.date===todayStr());
-    body = td.length ? td.map(c => `<div style="margin:8px 0 2px">
-      <div class="row" style="font-size:14px"><span>${esc(c.category==='main'?SPRITES[c.lift].name:c.exerciseName)}</span><span class="dim">${fmtNum(cardVolume(c))}</span></div>
-      ${c.rows.map((r,i)=>`<div class="cmp-r">${i+1}. ${fmtRow(r)}</div>`).join('')}</div>`).join('')
-      : '<div class="dim">今天還沒有任何紀錄。</div>';
-  }
-  openModal(`<div class="win-t">情報・${esc(B.name)}</div>
-    <div class="chips" style="justify-content:flex-start;margin-bottom:8px">
-      ${[['hist','歷史紀錄'],['chart','曲線'],['plate','配重表'],['today','今天全部']].map(([k,l])=>`<button data-pk="${k}" class="${peekTab===k?'on':''}">${l}</button>`).join('')}</div>
-    ${body}
-    <div class="cmds" style="margin-top:10px"><button class="cmd sel" onclick="closeModal()">回到戰鬥</button></div>`);
-  $('modalWin').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { SFX.cursor(); openPeek(b.dataset.pk); });
-  $('modalWin').querySelectorAll('[data-ap]').forEach(el => el.onclick = () => {
-    const [cid,rid] = el.dataset.ap.split(':'); const c = entries.find(x=>x.id===cid), r = c && c.rows.find(x=>x.id===rid);
-    if (r) { closeModal(); applyPrev(r); } });
-  if (peekTab === 'plate') $('modalWin').querySelectorAll('.tbl td:not(:first-child)').forEach(td => td.onclick = () => {
-    const v = parseFloat(td.textContent); if (v>0) { B.w = v; closeModal(); renderBattle(); SFX.ok(); say([`重量設為 ${v}kg。`]); } });
-}
-// ---- 換動作：不用回到選單 ----
-function switchMon() {
-  if (B.reps && !confirm('這一組還沒按「記錄這一組」，換動作會放棄已輸入的次數。確定？')) return;
-  const accs = {};
-  entries.filter(c=>c.category==='accessory').forEach(c => { if (!accs[c.exerciseName] || c.date>accs[c.exerciseName]) accs[c.exerciseName] = c.date; });
-  const list = [...LIFTS.map(k=>['main',k,`${SPRITES[k].name}（${MAIN_LIFTS[k].label}）`,k]),
-    ...Object.keys(accs).sort((a,b)=>accs[b].localeCompare(accs[a])).map(n=>['accessory',n,n,'acc'])];
-  openModal(`<div class="win-t">換動作</div>
-    ${list.map(([cat,key,label,sk]) => { const t = todayCardOf(cat,key), pv = lastCard(cat,key,todayStr());
-      const on = cat===B.cat && key===B.key;
-      return `<button class="cmd${on?' sel':''}" style="display:flex;gap:10px;align-items:center" data-sw="${cat}|${esc(key)}">${sprite(sk,32)}<span>${esc(label)}<small>${t?`今天 ${t.rows.length} 組`:pv?`上次 ${pv.date.slice(5)}`:'初次遭遇'}</small></span></button>`; }).join('')}
-    <div class="cmds" style="margin-top:8px"><button class="cmd" onclick="closeModal();newAcc()">＋ 新動作</button><button class="cmd" onclick="closeModal()">取消</button></div>`);
-  $('modalWin').querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
-    const i = b.dataset.sw.indexOf('|'); closeModal(); B.reps = 0; startBattle(b.dataset.sw.slice(0,i), b.dataset.sw.slice(i+1)); });
-}
-function flee() {
-  if (B.reps && !confirm('這一組還沒按「記錄這一組」，離開會放棄已輸入的次數。確定？')) return;
-  endBattle(); screen = 'battle'; render();
-}
-function endBattle() { B.active = false; B.lastMsg = ''; drawBtlBadge(); }
-// ---- 戰鬥中切到其他分頁時的回戰鬥浮標 ----
-function drawBtlBadge() {
-  const b = $('btlBadge'); if (!b) return;
-  b.hidden = !(B.active && screen !== 'battle');
-  if (!b.hidden) b.innerHTML = `⚔ ${esc(B.name)} <b>第 ${setsDone()+1} 組${B.reps?'・已 '+B.reps+' 下':''}</b>`;
-  syncBadgePad();
-}
-function syncBadgePad() {
-  const a = $('btlBadge'), r = $('restBadge');
-  document.body.classList.toggle('hasbadge', !!((a && !a.hidden) || (r && !r.hidden)));
-}
-
-
-function openTitles() {
-  const sumNow = LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), cur = Math.min(TITLES.length-1, Math.floor(sumNow/50));
-  const sex = profile.sex==='female'?'female':'male', tier = tierOf(sumNow, sex);
-  const ladder = TITLES.map((n,i) => i).reverse().map(i => {
-    const got = i <= cur, me = i === cur;
-    const fill = me ? Math.min(100, (sumNow - i*50)/50*100) : got ? 100 : 0;
-    return `<div style="display:grid;grid-template-columns:62px 1fr 88px;gap:8px;align-items:center;margin:3px 0;${me?'color:var(--gold)':got?'':'color:#6a72a8'}">
-      <span style="font-size:13px">${i*50}kg</span>
-      <div class="bar exp" style="height:12px"><div style="width:${fill}%"></div></div>
-      <span>${me?'▶ ':''}${got||me?TITLES[i]:'？？？'}</span></div>`;
-  }).join('');
-  const gal = TIER_NAME.map((n,i) => `<div style="text-align:center;font-size:12px;${i<=tier?'':'opacity:.3'}">
-      ${heroSprite(sex, tierCut(i,sex), 56)}<div>${n}</div><div class="dim" style="font-size:11px">${WEAPON_MAT[i]?WEAPON_MAT[i]+'武器':'空手'}</div><div class="${i===tier?'gold':'dim'}">${tierCut(i,sex)}kg</div></div>`).join('');
-  openModal(`<div class="win-t">稱號一覽</div>
-    <div class="row"><span>目前總和</span><span class="gold">${round1(sumNow)}kg・「${TITLES[cur]}」</span></div>
-    <div class="dim" style="font-size:12px;margin-bottom:6px">每 50kg 晉升一個稱號，未解鎖的顯示為？？？</div>
-    ${ladder}
-    <div class="win-t" style="position:static;display:inline-block;margin:14px 0 8px">外觀進化（${sex==='female'?'女':'男'}）</div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${gal}</div>
-    <div class="cmds" style="margin-top:10px"><button class="cmd sel" onclick="closeModal()">關閉</button></div>`);
-}
-
-function evalWin(cur) {
-  const ev = evaluate(cur, profile.sex);
-  if (!ev) return win('職業鑑定', '<div class="dim">三項都記錄過有 RPE 的頂組後，就能鑑定你的職業與強弱項。</div>');
-  const names = ['深蹲','臥推','硬舉'];
-  return win('職業鑑定', `<div style="display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:center">
-      ${radarSvg(ev.rel, 130)}
-      <div><div class="gold" style="font-size:22px">${ev.job.name}</div><div class="dim" style="font-size:13px">${ev.job.type}</div>
-        ${names.map((n,i)=>`<div class="row" style="font-size:14px"><span>${n}</span><span class="${ev.grade[i][1]}">${ev.grade[i][0]} ${Math.round(ev.rel[i]*100)}%</span></div>`).join('')}</div></div>
-    <div style="font-size:14px;line-height:1.6;margin-top:6px">${ev.job.desc}</div>
-    <div class="row" style="font-size:13px;margin-top:4px"><span class="dim">臥推／深蹲 ${Math.round(ev.ratios.bpSq*100)}%</span><span class="dim">硬舉／深蹲 ${Math.round(ev.ratios.dlSq*100)}%</span></div>
-    <div style="font-size:14px;line-height:1.6;margin-top:6px"><span class="gold">修煉建議：</span><br>${ev.advice}</div>
-    <div class="dim" style="font-size:11px;margin-top:6px">100%＝一般${profile.sex==='female'?'女性':'男性'}選手的比例，虛線三角形為基準。±5% 以外判定為強項或弱項。</div>`);
-}
-
-// ================= 軍械庫 =================
-let armTab = 'weapon', armType = null;
-function openArmory() {
-  const sum = LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), sex = profile.sex, job = myJobKey(), cur = equipOf(sum, sex, profile.equip, job);
-  const allowed = JOB_WEAPONS[job].types;
-  if (!armType || !allowed.includes(armType)) armType = cur.type;
-  const tab = (k,l) => `<button class="cmd${armTab===k?' sel':''}" onclick="armTab='${k}';SFX.cursor();openArmory()">${l}</button>`;
-  let grid = '';
-  for (let i = (armTab==='weapon'?1:0); i < 20; i++) {
-    const lock = i > cur.max;
-    const eq = armTab==='weapon' ? { armor:cur.armor, wt:i, type:armType } : { armor:i, wt:cur.wt, type:cur.type };
-    const on = armTab==='weapon' ? (cur.wt===i && cur.type===armType) : cur.armor===i;
-    const name = armTab==='weapon' ? weaponName(armType, i, job) : TIER_NAME[i];
-    grid += `<button class="arm-item${on?' on':''}" ${lock?'disabled':''} onclick="equip(${i})">
-      ${lock ? `<div class="arm-lock">🔒</div>` : heroSprite(sex, sum, 52, eq, job)}
-      <div>${lock ? '？？？' : name}</div><div class="dim" style="font-size:11px">${lock ? tierCut(i,sex)+'kg 解鎖' : on ? '裝備中' : ''}</div></button>`;
-  }
-  openModal(`<div class="win-t">軍械庫</div>
-    <div class="cmds" style="grid-template-columns:1fr 1fr;margin-bottom:6px">${tab('weapon','武器')}${tab('armor','防具')}</div>
-    ${armTab==='weapon' ? `<div class="chips" style="justify-content:flex-start;margin-bottom:8px">
-      ${Object.entries(WEAPON_TYPES).map(([k,l])=> allowed.includes(k)
-        ? `<button class="${armType===k?'on':''}" onclick="armType='${k}';SFX.cursor();openArmory()">${isSig(k,job)?'★':''}${l}</button>`
-        : `<button disabled style="opacity:.35">🔒${l}</button>`).join('')}
-      <button class="${cur.wt===0?'on':''}" onclick="equip(0)">空手</button></div>
-      <div style="font-size:13px;margin-bottom:6px">職業 <span class="gold">${job==='novice'?'見習冒險者':JOBS[job].name}</span>：可用 ${allowed.map(t=>WEAPON_TYPES[t]).join('、')}${job!=='novice'?`，<span style="color:${JOB_WEAPONS[job].color}">★ 專精武器「${JOB_WEAPONS[job].sig}」</span>有專屬特效`:'。三項都有紀錄後會依能力型別決定專精武器'}</div>` : ''}
-    <div class="dim" style="font-size:12px;margin-bottom:6px">已解鎖到第 ${cur.max+1} 階（${round1(sum)}kg）。目前與以下階級的${armTab==='weapon'?'武器':'防具'}都能自由選擇。</div>
-    <div class="arm-grid">${grid}</div>
-    <div class="cmds" style="margin-top:8px"><button class="cmd" onclick="profile.equip={};save();syncBoard();SFX.ok();openArmory();render()">自動裝備最強</button><button class="cmd sel" onclick="closeModal()">關閉</button></div>`);
-}
-function equip(i) {
-  const sum = LIFTS.reduce((a,k)=>a+(refE1RM(k)||0),0), cur = equipOf(sum, profile.sex, profile.equip, myJobKey());
-  profile.equip = armTab==='weapon' ? { armor:cur.armor, wt:i, type:armType || cur.type } : { armor:i, wt:cur.wt, type:cur.type };
-  save(); syncBoard(); SFX.ok(); buzz(false); openArmory(); render();
-}
-
-// ================= 武器特效 =================
-const ELEMENTS = {
-  basic:{ c:'#ffffff', p:'#ffffff' }, steel:{ c:'#ffffff', p:'#f8f048' }, ice:{ c:'#a8e8f8', p:'#e8f8ff' },
-  fire:{ c:'#f89838', p:'#f8f048' }, gold:{ c:'#f8d030', p:'#fff8b0' }, holy:{ c:'#ffffff', p:'#f8f048' },
+const dayLabel = d => { const t = todayStr(), pre = d===t ? '今天 ' : d===addDays(t,-1) ? '昨天 ' : ''; return `${pre}${pre ? SHORT(d) : LONG(d)}（${wd(d)}）`; };
+const sameEx = (c,cat,key) => c.category===cat && (cat==='main' ? c.lift===key : c.exerciseName===key);
+const cardOn = (d,cat,key) => entries.find(c => c.date===d && sameEx(c,cat,key)) || null;
+const lastBefore = (d,cat,key) => entries.filter(c => c.date<d && sameEx(c,cat,key)).sort((a,b) => b.date.localeCompare(a.date))[0] || null;
+const exInfo = (cat,key) => cat==='main' ? { cat, key, label:LIFT_NAME[key] } : { cat, key, label:key };
+const exLabel = c => c.category==='main' ? LIFT_NAME[c.lift] : c.exerciseName;
+const fmtRow = r => `${fwNum(r.weight)} ${U()} × ${r.reps}${r.sets>1?' × '+r.sets:''}${r.rpe!=null&&r.rpe!==''?' @'+r.rpe:''}`;
+const accNames = () => {
+  const last = {};
+  entries.forEach(c => { if (c.category==='accessory' && (!last[c.exerciseName] || c.date>last[c.exerciseName])) last[c.exerciseName] = c.date; });
+  return Object.keys(last).sort((a,b) => last[b].localeCompare(last[a]));
 };
-const elementOf = wt => wt >= 18 ? 'holy' : wt >= 16 ? 'gold' : wt >= 14 ? 'fire' : wt >= 12 ? 'ice' : wt >= 6 ? 'steel' : 'basic';
-function fxEl(parent, cls, html, life, style) {
-  const d = document.createElement('div'); d.className = 'fx ' + cls; if (html) d.innerHTML = html; if (style) d.style.cssText += style;
-  parent.appendChild(d); setTimeout(() => d.remove(), life); return d;
+function series(cat, key, metric) {
+  const f = metric==='vol' ? c => toD(cardVolume(c)) : metric==='top' ? c => toD(Math.max(...c.rows.map(r=>r.weight))) : c => cardE1(c)==null ? null : toD(cardE1(c));
+  return entries.filter(c => sameEx(c,cat,key)).sort((a,b) => a.date.localeCompare(b.date))
+    .map(c => ({ d:c.date, v:f(c) })).filter(p => p.v!=null && p.v>0);
 }
-function weaponFx(eq, crit, mon, ar) {
-  const wt = eq.wt, el = elementOf(wt), E = ELEMENTS[el], type = wt ? eq.type : 'sword';
-  const scale = (1 + wt/25) * (crit ? 1.35 : 1);
-  const sw = 3 + Math.floor(wt/4);
-  // 1. 依武器種類的斬擊形狀
-  const shapes = {
-    sword: `<path d="M6 8 L54 52" stroke="${E.c}" stroke-width="${sw}"/><path d="M16 4 L58 42" stroke="${E.c}" stroke-width="${Math.max(1,sw-3)}"/>${wt>=10?`<path d="M54 8 L6 52" stroke="${E.c}" stroke-width="${sw}"/>`:''}`,
-    axe:   `<path d="M8 6 Q56 14 50 56" fill="none" stroke="${E.c}" stroke-width="${sw+2}"/><path d="M4 16 Q44 22 40 58" fill="none" stroke="${E.c}" stroke-width="${Math.max(1,sw-2)}"/>`,
-    spear: `<path d="M0 30 L60 30" stroke="${E.c}" stroke-width="${sw}"/><path d="M6 22 L50 22" stroke="${E.c}" stroke-width="2"/><path d="M6 38 L50 38" stroke="${E.c}" stroke-width="2"/>${wt>=10?`<path d="M44 20 L60 30 L44 40" fill="${E.c}"/>`:''}`,
-    hammer:`<path d="M30 4 L34 24 L52 14 L38 30 L58 38 L36 38 L42 58 L30 42 L18 58 L24 38 L2 38 L22 30 L8 14 L26 24 Z" fill="${E.c}" opacity=".9"/>`,
-  };
-  fxEl(mon, 'slash', `<svg viewBox="0 0 60 60" width="${Math.round(110*scale)}" height="${Math.round(110*scale)}" shape-rendering="crispEdges">${shapes[type]}</svg>`, 300);
-  // 專精武器：職業色的第二道斬擊與招式名
-  if (eq.sig && wt >= 1) {
-    const jc = JOB_WEAPONS[eq.job].color;
-    setTimeout(() => {
-      fxEl(mon, 'slash', `<svg viewBox="0 0 60 60" width="${Math.round(130*scale)}" height="${Math.round(130*scale)}" shape-rendering="crispEdges">${shapes[type].replaceAll(E.c, jc)}</svg>`, 300, 'transform:translate(-50%,-50%) scaleX(-1);');
-      fxEl(mon, 'ring', '', 450, `border-color:${jc};`);
-      fxEl(ar, 'signame', JOB_WEAPONS[eq.job].sig + '！', 700, `color:${jc};`);
-    }, 110);
-  }
-  // 2. 衝擊波（騎士級以上、或錘）
-  if (wt >= 10 || type === 'hammer') fxEl(mon, 'ring', '', 450, `border-color:${E.c};`);
-  if (type === 'hammer') fxEl(ar, 'quake', '', 400, `background:${E.c};`);
-  // 3. 粒子
-  const n = el==='basic' ? (crit?4:0) : el==='steel' ? 6 : el==='ice' ? 9 : el==='fire' ? 12 : el==='gold' ? 12 : 16;
-  for (let i = 0; i < n * (crit ? 1.5 : 1); i++) {
-    const a = Math.random()*Math.PI*2, r = 40 + Math.random()*50*scale;
-    let dx = Math.cos(a)*r, dy = Math.sin(a)*r;
-    if (el === 'fire') { dx *= .5; dy = -30 - Math.random()*70; }
-    const glyph = el==='gold'||el==='holy' ? '✦' : '';
-    const sz = el==='ice' ? 6 : el==='fire' ? 7 : 5;
-    fxEl(mon, 'pt' + (el==='ice'?' shard':''), glyph,
-      650, `--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;${glyph?`color:${i%2?E.p:E.c};font-size:${12+Math.random()*10}px;`:`width:${sz}px;height:${sz}px;background:${i%3?E.p:E.c};`}`);
-  }
-  // 4. 光柱（黃金級以上）
-  if (el === 'gold' || el === 'holy') fxEl(mon, 'pillar', '', 600, `background:linear-gradient(transparent, ${E.c} 30%, ${E.p} 70%, transparent);width:${el==='holy'?70:40}px;`);
-  if (el === 'holy') fxEl(mon, 'cross', '', 600);
-  // 5. 全畫面閃光
-  if (el === 'fire' || el === 'holy' || (crit && wt >= 6)) fxEl(document.body, 'scrflash', '', 280, `background:${el==='fire'?'#f89838':el==='holy'?'#ffffff':E.c};`);
-  if (type === 'hammer' || el === 'holy' || crit) { document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); }
-  // 6. 音效與震動：越強越重
-  if (el === 'holy') beep([1568,1319,1047,784,523],'triangle',.06);
-  else if (el === 'gold') beep([1319,988,659],'triangle',.06);
-  else if (el === 'fire') beep([300,200,120,80],'sawtooth',.06);
-  else if (el === 'ice') beep([1760,1480,1175],'square',.04);
-  else if (type === 'hammer') beep([110,70,50],'square',.08);
-  else (crit ? SFX.crit : SFX.hit)();
-  buzz(crit || wt >= 14 || type === 'hammer');
+// 把一張卡的部分或全部組移到另一天（同日同動作會併入）
+function moveRows(card, ids, newDate) {
+  if (newDate===card.date) return;
+  const key = card.category==='main' ? card.lift : card.exerciseName;
+  const moving = card.rows.filter(r => ids.includes(r.id));
+  if (!moving.length) return;
+  card.rows = card.rows.filter(r => !ids.includes(r.id));
+  let t = cardOn(newDate, card.category, key);
+  if (!t) { t = { id:uid(), date:newDate, category:card.category, lift:card.lift, exerciseName:card.exerciseName, rows:[] }; entries.push(t); }
+  t.rows.push(...moving);
+  if (!card.rows.length) entries = entries.filter(x => x!==card);
 }
-// ================= 冒險日誌 =================
-let logLimit = 10;
+function setRow(r, i, c) {
+  return `<button class="li" data-act="edit" data-c="${c.id}" data-r="${r.id}">
+    <span class="no">${i+1}</span>
+    <span class="sv">${fwNum(r.weight)}<small class="dim" style="font-weight:400;font-size:12px"> ${U()}</small> × ${r.reps}${r.sets>1?` × ${r.sets} 組`:''}${r.rpe!=null?`<small class="dim" style="font-weight:400;font-size:12px">　RPE ${r.rpe}</small>`:''}</span>
+    <span class="ed">修改</span></button>`;
+}
+
+// ================= 記錄 =================
+const recSummary = () => `${DR.w} ${U()} × ${DR.reps}${DR.sets>1?' × '+DR.sets+' 組':''}${DR.rpe!==''?' @'+DR.rpe:''}`;
+function setEx(cat, key) {
+  DR.cat = cat; DR.key = key;
+  const t = cardOn(recDate, cat, key), p = lastBefore(recDate, cat, key);
+  const lr = (t && t.rows[t.rows.length-1]) || (p && p.rows[0]);
+  if (lr) { DR.w = toD(lr.weight); DR.reps = lr.reps; DR.rpe = lr.rpe==null ? '' : String(lr.rpe); }
+  DR.sets = 1;
+  render();
+}
+function updRecSub() {
+  const b = $('btnRec'); if (!b) return;
+  b.disabled = !(DR.reps > 0);
+  $('recSub').textContent = DR.reps > 0 ? recSummary() : '先輸入次數';
+}
+function recordSet() {
+  const reps = Math.round(+DR.reps || 0), sets = Math.max(1, Math.round(+DR.sets || 1)), wKg = toKg(+DR.w || 0);
+  if (reps < 1) return toast('請先輸入次數');
+  const ex = exInfo(DR.cat, DR.key);
+  const before = ex.cat==='main' ? { e:allTimeBest(ex.key), r1:repBest(ex.key,1), r3:repBest(ex.key,3), r5:repBest(ex.key,5) } : null;
+  let card = cardOn(recDate, ex.cat, ex.key);
+  if (!card) {
+    card = { id:uid(), date:recDate, category:ex.cat, lift:ex.cat==='main'?ex.key:null, exerciseName:ex.cat==='accessory'?ex.key:null, rows:[] };
+    entries.push(card);
+  }
+  card.rows.push({ id:uid(), weight:wKg, reps, sets, rpe: DR.rpe==='' ? null : parseFloat(DR.rpe) });
+  save();
+  const msgs = [];
+  if (before) {
+    const k = ex.key, e = allTimeBest(k);
+    if (e && (!before.e || e.val > before.e.val)) msgs.push(`${LIFT_NAME[k]} 估算 1RM 新紀錄 ${fw(e.val)}`);
+    const r1 = repBest(k,1), r3 = repBest(k,3), r5 = repBest(k,5);
+    if (r1 && (!before.r1 || r1.weight > before.r1.weight)) msgs.push(`${LIFT_NAME[k]} 最重 ${fw(r1.weight)}`);
+    if (r3 && (!before.r3 || r3.weight > before.r3.weight)) msgs.push(`${LIFT_NAME[k]} 3 下以上最重 ${fw(r3.weight)}`);
+    if (r5 && (!before.r5 || r5.weight > before.r5.weight)) msgs.push(`${LIFT_NAME[k]} 5 下以上最重 ${fw(r5.weight)}`);
+  }
+  if (msgs.length) toast('新紀錄！', msgs.join('・'));
+  else toast('已記錄', `${ex.label} ${numFmt(toD(wKg))} ${U()} × ${reps}${sets>1?' × '+sets:''}`);
+  DR.sets = 1; render();
+}
+function applyPrev() {
+  const p = lastBefore(recDate, DR.cat, DR.key); if (!p) return;
+  const t = cardOn(recDate, DR.cat, DR.key), n = t ? t.rows.length : 0;
+  const r = p.rows[Math.min(n, p.rows.length-1)];
+  DR.w = toD(r.weight); DR.reps = r.reps; DR.sets = r.sets || 1; DR.rpe = r.rpe==null ? '' : String(r.rpe);
+  render(); toast('已照上次填入', fmtRow(r));
+}
+function renderRec() {
+  const ex = exInfo(DR.cat, DR.key), today = todayStr(), isToday = recDate===today;
+  const t = cardOn(recDate, ex.cat, ex.key), p = lastBefore(recDate, ex.cat, ex.key);
+  const rows = t ? t.rows : [];
+  const [sm, lg] = STEP();
+  const pr = p ? p.rows[Math.min(rows.length, p.rows.length-1)] : null;
+  const accOn = DR.cat==='accessory';
+  const e1 = ex.cat==='main' ? refE1RM(ex.key) : null;
+  $('screen').innerHTML = `
+  <div class="datebar">
+    <button class="btn-ic" data-act="dd" data-n="-1" aria-label="前一天">◀</button>
+    <label class="datefield"><span>${dayLabel(recDate)}</span><input type="date" data-chg="recDate" value="${recDate}"></label>
+    <button class="btn-ic" data-act="dd" data-n="1" ${isToday?'disabled':''} aria-label="後一天">▶</button>
+  </div>
+  ${isToday ? '' : `<div class="sm" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="warn">正在補記過去的紀錄</span><button class="btn sm sec" data-act="today">回到今天</button></div>`}
+  <div class="seg" style="margin-top:10px">
+    ${LIFTS.map(k => `<button class="${!accOn && DR.key===k?'on':''}" data-act="setEx" data-cat="main" data-key="${k}">${LIFT_NAME[k]}</button>`).join('')}
+    <button class="${accOn?'on':''}" data-act="pickAcc">${accOn ? esc(DR.key) : '輔助'}</button>
+  </div>
+  <section class="card">
+    ${p ? `<div class="row" style="padding-top:0"><span class="dim sm">上次 ${SHORT(p.date)}・${p.rows.length} 組・總量 ${fw(cardVolume(p))}</span><button class="btn sm sec" data-act="prev">照上次填入</button></div>
+      ${pr ? `<div class="sm dim" style="margin-bottom:8px">參考第 ${Math.min(rows.length,p.rows.length-1)+1} 組：${fmtRow(pr)}</div>` : ''}`
+      : '<div class="sm dim" style="margin-bottom:8px">第一次記錄這個動作</div>'}
+    <div class="field"><div class="lbl">重量<br><span class="sm">${U()}</span></div>
+      <div class="stepper">
+        <button data-act="sw" data-n="${-lg}">−${lg}</button><button data-act="sw" data-n="${-sm}">−${sm}</button>
+        <input id="iW" type="number" inputmode="decimal" step="any" value="${DR.w}">
+        <button data-act="sw" data-n="${sm}">+${sm}</button><button data-act="sw" data-n="${lg}">+${lg}</button>
+      </div></div>
+    <div class="field"><div class="lbl">次數</div>
+      <div class="stepper"><button data-act="sr" data-n="-1">−1</button><input id="iR" type="number" inputmode="numeric" value="${DR.reps}"><button data-act="sr" data-n="1">+1</button></div></div>
+    <div class="field"><div class="lbl">組數</div>
+      <div class="stepper"><button data-act="ss" data-n="-1">−1</button><input id="iS" type="number" inputmode="numeric" value="${DR.sets}"><button data-act="ss" data-n="1">+1</button></div></div>
+    <div class="field"><div class="lbl">RPE</div>
+      <div class="chips">${RPE_OPTS.map(v => `<button data-act="rpe" data-v="${v}" class="${String(DR.rpe)===String(v)?'on':''}">${v===''?'—':v}</button>`).join('')}</div></div>
+    <button class="btn" id="btnRec" data-act="rec" ${DR.reps>0?'':'disabled'}>加入這組<div class="sm" id="recSub" style="font-weight:400;opacity:.9">${DR.reps>0 ? recSummary() : '先輸入次數'}</div></button>
+    ${ex.cat==='main' && e1 ? `<div class="sm dim" style="margin-top:8px">目前估算 1RM：${fw(e1)}</div>` : ''}
+  </section>
+  <section class="card">
+    <h2>${dayLabel(recDate)}・${esc(ex.label)} <small>${rows.length} 組・總量 ${t ? fw(cardVolume(t)) : '0'}</small></h2>
+    ${rows.length ? rows.map((r,i) => setRow(r,i,t)).join('') : '<div class="empty">還沒有紀錄</div>'}
+    ${rows.length ? '<div class="sm dim" style="margin-top:6px">點任一組可修改數字、RPE 或日期</div>' : ''}
+  </section>`;
+}
+function pickAccSheet() {
+  const names = accNames();
+  openModal(`<h2>輔助動作</h2>
+    ${names.length ? `<div class="chips" style="justify-content:flex-start;margin-bottom:12px">${names.map(n => `<button class="${DR.cat==='accessory' && DR.key===n?'on':''}" data-act="pickName" data-key="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<div class="sm dim" style="margin-bottom:10px">還沒有輔助動作，在下方輸入名稱即可新增。</div>'}
+    <input class="txt" id="newAcc" placeholder="例如 划船、分腿蹲">
+    <button class="btn" data-act="newAcc">開始記錄</button>
+    <button class="btn ghost" data-act="closeModal">取消</button>`);
+  setTimeout(() => $('newAcc') && $('newAcc').focus(), 60);
+}
+
+// ================= 修改單組 =================
+function openEdit(cid, rid) {
+  const c = entries.find(x => x.id===cid), r = c && c.rows.find(x => x.id===rid); if (!r) return;
+  ED = { cid, rid, date:c.date, w:toD(r.weight), reps:r.reps, sets:r.sets, rpe: r.rpe==null ? '' : String(r.rpe) };
+  drawEdit();
+}
+function readEd() {
+  if (!ED || !$('edW')) return;
+  ED.date = $('edDate').value || ED.date;
+  ED.w = Math.max(0, parseFloat($('edW').value) || 0);
+  ED.reps = Math.max(0, Math.round(parseFloat($('edR').value) || 0));
+  ED.sets = Math.max(1, Math.round(parseFloat($('edS').value) || 1));
+}
+function drawEdit() {
+  const c = entries.find(x => x.id===ED.cid); if (!c) return closeModal();
+  const nm = exLabel(c), moved = ED.date!==c.date, [sm,lg] = STEP();
+  openModal(`<h2>修改這一組</h2>
+    <div class="sm dim" style="margin-bottom:6px">${esc(nm)}・目前記在 ${dayLabel(c.date)}</div>
+    <div class="field"><div class="lbl">日期</div><input class="txt" id="edDate" type="date" value="${ED.date}" data-chg="edDate"></div>
+    <div class="field"><div class="lbl">重量<br><span class="sm">${U()}</span></div><div class="stepper">
+      <button data-act="edStep" data-k="w" data-n="${-sm}">−${sm}</button><input id="edW" type="number" inputmode="decimal" step="any" value="${ED.w}"><button data-act="edStep" data-k="w" data-n="${sm}">+${sm}</button></div></div>
+    <div class="field"><div class="lbl">次數</div><div class="stepper"><button data-act="edStep" data-k="reps" data-n="-1">−1</button><input id="edR" type="number" inputmode="numeric" value="${ED.reps}"><button data-act="edStep" data-k="reps" data-n="1">+1</button></div></div>
+    <div class="field"><div class="lbl">組數</div><div class="stepper"><button data-act="edStep" data-k="sets" data-n="-1">−1</button><input id="edS" type="number" inputmode="numeric" value="${ED.sets}"><button data-act="edStep" data-k="sets" data-n="1">+1</button></div></div>
+    <div class="field"><div class="lbl">RPE</div><div class="chips">${RPE_OPTS.map(v => `<button data-act="edRpe" data-v="${v}" class="${String(ED.rpe)===String(v)?'on':''}">${v===''?'—':v}</button>`).join('')}</div></div>
+    <button class="btn" data-act="saveEdit">${moved ? `儲存，這一組移到 ${LONG(ED.date)}` : '儲存'}</button>
+    ${moved ? `<button class="btn sec" data-act="saveEdit" data-all="1" style="margin-top:8px">「${esc(nm)}」當天全部 ${c.rows.length} 組一起移到 ${LONG(ED.date)}</button>` : ''}
+    <button class="btn dan" data-act="delEdit">刪除這一組</button>
+    <button class="btn ghost" data-act="closeModal">取消</button>`);
+}
+
+// ================= 日誌 =================
+const sortedBlocks = () => [...blocks].sort((a,b) => a.start.localeCompare(b.start));
+const blockEnd = b => addDays(b.start, b.weeks*7-1);
+const blockAt = d => blocks.find(b => d>=b.start && d<=blockEnd(b)) || null;
+const blockWeek = (b,d) => Math.floor(daysBetween(b.start,d)/7)+1;
+const blockLabel = b => b.name || BLOCK_TYPES[b.type].label;
 function renderLog() {
-  const days = [...new Set(entries.map(c=>c.date))].sort().reverse();
-  if (!days.length) { $('screen').innerHTML = win('冒險日誌', '<div class="dim">日誌是空白的。去「戰鬥」打倒第一隻怪物吧。</div>'); return; }
-  const first = days[days.length-1];
-  $('screen').innerHTML = days.slice(0, logLimit).map(d => {
-    const cs = entries.filter(c=>c.date===d).sort((a,b)=>(a.category==='main'?LIFTS.indexOf(a.lift):9)-(b.category==='main'?LIFTS.indexOf(b.lift):9));
-    const blk = blockAt(d);
-    const body = cs.map(c => {
-      const e1 = cardBestE1RM(c);
-      return `<div style="display:flex;gap:10px;margin:8px 0 2px">${sprite(monKey(c),30)}<div style="flex:1">
-        <div class="row"><span>${esc(c.category==='main'?SPRITES[c.lift].name:c.exerciseName)} <span class="dim">${esc(exLabel(c))}</span></span><span class="dim">${fmtNum(cardVolume(c))}</span></div>
-        ${c.rows.map(r => `<div class="log-row" data-c="${c.id}" data-r="${r.id}"><span>${r.weight}kg × ${r.reps}${r.sets>1?' × '+r.sets+'組':''}</span><span class="dim">${r.rpe!=null?'RPE '+r.rpe:''}</span></div>`).join('')}
-        ${e1!=null?`<div class="row" style="font-size:13px"><span class="dim">推測極限</span><span class="gold">${e1}kg</span></div>`:''}
-      </div></div>`;
-    }).join('');
-    return win(`第 ${daysBetween(first,d)+1} 天・${d.slice(5)}（${wd(d)}）`, (blk?`<div style="font-size:13px;color:${BLOCK_TYPES[blk.type].color}">${esc(blockLabel(blk))} 第 ${blockWeek(blk,d)} 週</div>`:'') + body, `id="day-${d}"`);
-  }).join('') + (days.length > logLimit ? win('', `<button class="cmd" onclick="logLimit+=10;renderLog()">翻閱更早的日誌<small>還有 ${days.length-logLimit} 天</small></button>`) : '');
-  $('screen').querySelectorAll('.log-row').forEach(el => el.onclick = () => editRow(el.dataset.c, el.dataset.r));
+  const today = todayStr(), [y,m] = LG.ym.split('-').map(Number), lastDay = new Date(y,m,0).getDate();
+  const lead = (new Date(y,m-1,1).getDay()+6)%7;
+  const vol = {}; entries.forEach(c => { vol[c.date] = (vol[c.date]||0) + cardVolume(c); });
+  let maxV = 1, dayCount = 0, monthVol = 0;
+  for (let d=1; d<=lastDay; d++) { const v = vol[`${LG.ym}-${pad(d)}`]||0; if (v) { dayCount++; monthVol += v; maxV = Math.max(maxV, v); } }
+  let cells = ''; for (let i=0;i<lead;i++) cells += '<span></span>';
+  for (let d=1; d<=lastDay; d++) {
+    const ds = `${LG.ym}-${pad(d)}`, v = vol[ds]||0, lv = v ? Math.min(4, Math.ceil(v/maxV*4)) : 0, b = blockAt(ds);
+    cells += `<button class="dcell${lv?' l'+lv:''}${ds===today?' today':''}${ds===LG.sel?' sel':''}" data-act="pickDay" data-d="${ds}">${b ? `<span class="blk" style="background:${BLOCK_TYPES[b.type].color}"></span>` : ''}${d}</button>`;
+  }
+  const cs = entries.filter(c => c.date===LG.sel).sort((a,b) => (a.category==='main'?LIFTS.indexOf(a.lift):9)-(b.category==='main'?LIFTS.indexOf(b.lift):9));
+  const cur = blockAt(today), chap = sortedBlocks();
+  $('screen').innerHTML = `
+  <section class="card">
+    <div class="datebar" style="margin:0 0 10px"><button class="btn-ic" data-act="mon" data-n="-1">◀</button>
+      <b style="flex:1;text-align:center">${y} 年 ${m} 月</b>
+      <button class="btn-ic" data-act="mon" data-n="1" ${LG.ym>=today.slice(0,7)?'disabled':''}>▶</button></div>
+    <div class="cal">${['一','二','三','四','五','六','日'].map(x => `<div class="wk">${x}</div>`).join('')}${cells}</div>
+    <div class="row" style="margin-top:10px"><span>本月訓練天數</span><b>${dayCount} 天</b></div>
+    <div class="row"><span>本月總量</span><b>${fw(monthVol)}</b></div>
+    <div class="sm dim" style="margin-top:4px">顏色越深＝當天總量越多　上方色條＝訓練週期</div>
+  </section>
+  <section class="card">
+    <h2>${dayLabel(LG.sel)} <small>${cs.length ? `${cs.length} 個動作・總量 ${fw(cs.reduce((a,c)=>a+cardVolume(c),0))}` : ''}</small></h2>
+    ${cs.length ? cs.map(c => `<div class="sub">${esc(exLabel(c))} <span class="sm dim">${fw(cardVolume(c))}</span></div>
+      ${c.rows.map((r,i) => setRow(r,i,c)).join('')}`).join('') : '<div class="empty">這天沒有紀錄</div>'}
+    <button class="btn sec" data-act="recHere">補記到 ${SHORT(LG.sel)}</button>
+    ${cs.length ? '<button class="btn ghost" data-act="moveDay">整天移到其他日期…</button>' : ''}
+  </section>
+  <section class="card">
+    <h2>訓練週期 <button class="btn sm sec" data-act="editBlock">新增</button></h2>
+    ${cur ? `<div class="row"><span style="color:${BLOCK_TYPES[cur.type].color};font-weight:700">目前：${esc(blockLabel(cur))}</span><b>第 ${blockWeek(cur,today)} / ${cur.weeks} 週</b></div>` : ''}
+    ${chap.length ? chap.map(b => `<button class="li" style="grid-template-columns:1fr auto" data-act="editBlock" data-id="${b.id}">
+        <span><span style="color:${BLOCK_TYPES[b.type].color};font-weight:700">${esc(blockLabel(b))}</span><br><span class="sm dim">${LONG(b.start)} 起・${b.weeks} 週・目標強度 ${BLOCK_TYPES[b.type].pct.join('–')}%</span></span>
+        <span class="sm dim">${blockEnd(b)<today ? '已完成' : b.start>today ? '待開始' : '進行中'}</span></button>`).join('')
+      : '<div class="empty">還沒有規劃週期。例如：4 週累積期 → 3 週強化期。</div>'}
+  </section>`;
 }
-let ed = null;
-function editRow(cid, rid) {
-  const c = entries.find(x=>x.id===cid), r = c && c.rows.find(x=>x.id===rid); if (!r) return;
-  ed = { c, r, w:r.weight, reps:r.reps, sets:r.sets, rpe:r.rpe==null?'':r.rpe };
-  SFX.cursor(); drawEd();
-}
-function drawEd() {
-  openModal(`<div class="win-t">改寫日誌・${esc(exLabel(ed.c))}</div>
-    <div class="dim">重量</div><div class="step"><button onclick="edAdj('w',-2.5)">-2.5</button><b>${ed.w}</b><button onclick="edAdj('w',2.5)">+2.5</button></div>
-    <div class="dim">次數</div><div class="step"><button onclick="edAdj('reps',-1)">-1</button><b>${ed.reps}</b><button onclick="edAdj('reps',1)">+1</button></div>
-    <div class="dim">組數</div><div class="step"><button onclick="edAdj('sets',-1)">-1</button><b>${ed.sets}</b><button onclick="edAdj('sets',1)">+1</button></div>
-    <div class="dim">RPE</div><select class="txt" id="edRpe">${RPE_SKILLS.map(s=>`<option value="${s.v}"${String(s.v)===String(ed.rpe)?' selected':''}>${s.v===''?'不計':s.v+'・'+s.n}</option>`).join('')}</select>
-    <div class="cmds" style="margin-top:8px"><button class="cmd sel" onclick="edSave()">寫入</button><button class="cmd" onclick="closeModal()">取消</button>
-      <button class="cmd red" onclick="edDel()">刪除這組</button></div>`);
-}
-function edAdj(k, n) { ed.rpe = $('edRpe').value; ed[k] = Math.max(k==='w'?0:1, round1(ed[k]+n)); SFX.cursor(); drawEd(); }
-function edSave() { const v = $('edRpe').value; Object.assign(ed.r, { weight:ed.w, reps:ed.reps, sets:ed.sets, rpe: v===''?null:parseFloat(v) }); save(); closeModal(); SFX.ok(); render(); }
-function edDel() {
-  if (!confirm('確定刪除這組？')) return;
-  ed.c.rows = ed.c.rows.filter(x=>x!==ed.r); if (!ed.c.rows.length) entries = entries.filter(x=>x!==ed.c);
-  save(); closeModal(); render();
+function drawBlock() {
+  const b = EB_ID ? blocks.find(x => x.id===EB_ID) : null, last = sortedBlocks().slice(-1)[0], today = todayStr();
+  const start = b ? b.start : (last && blockEnd(last) >= today ? addDays(blockEnd(last),1) : getMonday(today));
+  openModal(`<h2>${b ? '修改週期' : '新增週期'}</h2>
+    <div class="field"><div class="lbl">類型</div><select class="txt" id="bT">${Object.keys(BLOCK_TYPES).map(k => `<option value="${k}"${b && b.type===k?' selected':''}>${BLOCK_TYPES[k].label}</option>`).join('')}</select></div>
+    <div class="field"><div class="lbl">名稱</div><input class="txt" id="bN" value="${esc(b ? b.name||'' : '')}" placeholder="選填"></div>
+    <div class="field"><div class="lbl">開始日</div><input class="txt" id="bS" type="date" value="${start}"></div>
+    <div class="field"><div class="lbl">週數</div><div class="stepper"><button data-act="bw" data-n="-1">−1</button><input id="bW" type="number" inputmode="numeric" value="${b ? b.weeks : 4}"><button data-act="bw" data-n="1">+1</button></div></div>
+    <div class="sm bad" id="bE" style="min-height:16px"></div>
+    <button class="btn" data-act="saveBlock">儲存</button>
+    ${b ? '<button class="btn dan" data-act="delBlock">刪除此週期</button>' : ''}
+    <button class="btn ghost" data-act="closeModal">取消</button>`);
 }
 
-// ================= 冒險地圖（月曆） =================
-let mapMonth = 0;
-function renderMap() {
-  const today = todayStr(), base = parseDate(today);
-  const first = new Date(base.getFullYear(), base.getMonth()+mapMonth, 1);
-  const ym = first.getFullYear()+'-'+pad(first.getMonth()+1);
-  const startD = fmtDate(first), lastDay = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
-  const lead = (first.getDay()+6)%7; // 週一開頭
-  let cells = '', fought = 0, vol = 0;
-  for (let i = 0; i < lead; i++) cells += '<div></div>';
-  for (let d = 1; d <= lastDay; d++) {
-    const ds = ym+'-'+pad(d), cs = entries.filter(c=>c.date===ds), blk = blockAt(ds);
-    if (cs.length) { fought++; vol += cs.reduce((a,c)=>a+cardVolume(c),0); }
-    const mons = [...new Set(cs.map(monKey))].slice(0,4).map(k=>sprite(k,16)).join('');
-    const future = ds > today;
-    cells += `<div ${cs.length?`data-d="${ds}"`:''} style="min-height:58px;border-radius:4px;padding:3px;cursor:${cs.length?'pointer':'default'};
-      background:${cs.length?'#1f4a2a':future?'transparent':'#101a4a'};border:2px solid ${ds===today?'#f8d030':cs.length?'#58d858':'#2a3880'};
-      ${blk?`border-top:5px solid ${BLOCK_TYPES[blk.type].color};`:''}${future?'opacity:.45;':''}">
-      <div style="font-size:12px;${ds===today?'color:#f8d030':''}">${d}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:1px">${mons || (future||cs.length?'':'<span class="dim" style="font-size:11px">休</span>')}</div></div>`;
-  }
-  const cur = blockAt(today);
-  const usedBlocks = sortedBlocks().filter(b => b.start <= ym+'-'+pad(lastDay) && blockEnd(b) >= startD);
-  const chap = sortedBlocks().map((b,i) => {
-    const t = BLOCK_TYPES[b.type], st = blockEnd(b) < today ? '✓' : b.start > today ? '・' : '▶';
-    return `<button class="cmd${b===cur?' sel':''}" onclick="editBlock('${b.id}')"><span style="color:${t.color}">${st} 第 ${i+1} 章 ${esc(blockLabel(b))}</span><small>${b.start.slice(5)} 起・${b.weeks} 週・強度 ${t.pct.join('–')}%</small></button>`;
-  }).join('');
-  $('screen').innerHTML =
-    win('冒險地圖', `<div class="row" style="margin-bottom:8px">
-        <button class="cmd" style="padding-left:4px" onclick="mapMonth--;SFX.cursor();renderMap()">◀ 上月</button>
-        <span class="gold">${first.getFullYear()} 年 ${first.getMonth()+1} 月</span>
-        <button class="cmd" onclick="mapMonth=Math.min(0,mapMonth+1);SFX.cursor();renderMap()" ${mapMonth>=0?'disabled':''}>下月 ▶</button></div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px" class="dim">${['一','二','三','四','五','六','日'].map(x=>`<div>${x}</div>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:3px">${cells}</div>
-      <div class="row" style="margin-top:8px"><span>本月出擊 <span class="gold">${fought}</span> 天</span><span>總傷害 <span class="gold">${fmtNum(vol)}</span></span></div>
-      <div style="font-size:12px;line-height:1.8;margin-top:4px" class="dim">
-        <span style="display:inline-flex;gap:4px;align-items:center">${sprite('squat',14)}深蹲</span>
-        <span style="display:inline-flex;gap:4px;align-items:center;margin-left:8px">${sprite('bench',14)}臥推</span>
-        <span style="display:inline-flex;gap:4px;align-items:center;margin-left:8px">${sprite('deadlift',14)}硬舉</span>
-        <span style="display:inline-flex;gap:4px;align-items:center;margin-left:8px">${sprite('acc',14)}輔助</span><br>
-        綠格＝有出擊（點開看日誌）・休＝休息日・金框＝今天${usedBlocks.length?'・上方色條＝章節：'+usedBlocks.map(b=>`<span style="color:${BLOCK_TYPES[b.type].color}">${esc(blockLabel(b))}</span>`).join('、'):''}</div>`) +
-    (cur ? win('目前章節', `<div class="row"><span style="color:${BLOCK_TYPES[cur.type].color}">${esc(blockLabel(cur))}</span><span>第 ${blockWeek(cur,today)} / ${cur.weeks} 週</span></div>
-      ${bar(daysBetween(cur.start,today)+1, cur.weeks*7, 'exp')}`) : '') +
-    win('章節目錄（訓練週期）', `<div>${chap || '<div class="dim">還沒有規劃章節。章節就是訓練週期，例如 4 週累積期接 3 週強化期。</div>'}</div>
-      <button class="cmd" onclick="editBlock()">＋ 新的章節</button>`);
-  $('screen').querySelectorAll('[data-d]').forEach(t => t.onclick = () => { screen='log'; render(); const el = $('day-'+t.dataset.d); if (el) el.scrollIntoView({block:'center'}); });
-}
-function editBlock(id) {
-  const b = id ? blocks.find(x=>x.id===id) : null, last = sortedBlocks().slice(-1)[0];
-  const start = b ? b.start : (last && blockEnd(last) >= todayStr() ? addDays(blockEnd(last),1) : getMonday(todayStr()));
-  openModal(`<div class="win-t">${b?'修改章節':'新的章節'}</div>
-    <div>類型</div><select class="txt" id="bT">${Object.keys(BLOCK_TYPES).map(k=>`<option value="${k}"${b&&b.type===k?' selected':''}>${BLOCK_TYPES[k].label}</option>`).join('')}</select>
-    <div>名稱（選填）</div><input class="txt" id="bN" value="${esc(b?b.name||'':'')}">
-    <div>開始日</div><input class="txt" id="bS" type="date" value="${start}">
-    <div>週數</div><input class="txt" id="bW" type="number" min="1" max="26" inputmode="numeric" value="${b?b.weeks:4}">
-    <div class="red" id="bE"></div>
-    <div class="cmds" style="margin-top:8px"><button class="cmd sel" onclick="saveBlock('${id||''}')">儲存</button><button class="cmd" onclick="closeModal()">取消</button>
-      ${b?`<button class="cmd red" onclick="if(confirm('刪除這個章節？')){blocks=blocks.filter(x=>x.id!=='${b.id}');save();closeModal();render();}">刪除</button>`:''}</div>`);
-}
-function saveBlock(id) {
-  const c = { id:id||uid(), type:$('bT').value, name:$('bN').value.trim(), start:$('bS').value, weeks:parseInt($('bW').value) };
-  if (!c.start || !(c.weeks>=1 && c.weeks<=26)) { $('bE').textContent = '請填開始日與 1–26 週'; return; }
-  const clash = blocks.find(b => b.id!==c.id && c.start<=blockEnd(b) && blockEnd(c)>=b.start);
-  if (clash) { $('bE').textContent = `和「${blockLabel(clash)}」重疊`; return; }
-  if (id) Object.assign(blocks.find(b=>b.id===id), c); else blocks.push(c);
-  save(); closeModal(); SFX.ok(); render();
-}
-
-// ================= 修煉曲線 =================
-let curveEx = 'main:squat', curveMetric = 'e1rm';
-function curveSeries() {
-  const [kind, key] = curveEx.split(/:(.+)/);
-  const cards = entries.filter(c => kind==='main' ? c.category==='main'&&c.lift===key : c.category==='accessory'&&c.exerciseName===key)
-    .sort((a,b)=>a.date.localeCompare(b.date));
-  const metric = kind !== 'main' && curveMetric === 'e1rm' ? 'top' : curveMetric;
-  const pts = cards.map(c => ({ d:c.date, v: metric==='e1rm' ? cardBestE1RM(c) : metric==='top' ? Math.max(...c.rows.map(r=>r.weight)) : Math.round(cardVolume(c)) }))
-    .filter(p => p.v != null);
-  return { kind, key, metric, pts };
-}
-function pixelChart(pts, color) {
-  if (pts.length < 1) return '<div class="dim">還沒有足夠的紀錄可以畫曲線。</div>';
-  const W = 320, H = 150, L = 40, R = 8, T = 10, Bm = 24;
-  const vs = pts.map(p=>p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
-  const padv = (hi0-lo0)*0.15 || hi0*0.1 || 1, lo = Math.max(0, lo0-padv), hi = hi0+padv;
-  const x = i => L + (pts.length===1 ? (W-L-R)/2 : i*(W-L-R)/(pts.length-1));
-  const y = v => T + (1-(v-lo)/(hi-lo))*(H-T-Bm);
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" shape-rendering="crispEdges" style="display:block;font-family:inherit">`;
-  for (let i = 0; i <= 3; i++) {
-    const v = lo + (hi-lo)*i/3, yy = Math.round(y(v));
-    s += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#3a4a9a" stroke-dasharray="2 3"/><text x="${L-4}" y="${yy+4}" fill="#a8b0e0" font-size="10" text-anchor="end">${fmtNum(v)}</text>`;
-  }
-  let path = '';
-  pts.forEach((p,i) => { const xx = Math.round(x(i)), yy = Math.round(y(p.v)); path += i ? ` H${xx} V${yy}` : `M${xx} ${yy}`; });
-  s += `<path d="${path}" fill="none" stroke="${color}" stroke-width="3"/>`;
+// ================= 數據 =================
+function chartSvg(pts, selD, color) {
+  const W=340, H=200, L=46, R=12, T=16, B=28;
+  const vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
+  const span = (hi0-lo0) || hi0*0.2 || 1;
+  const lo = Math.max(0, lo0-span*0.12), hi = hi0+span*0.12;
+  const X = i => pts.length===1 ? (L+W-R)/2 : L+i*(W-L-R)/(pts.length-1);
+  const Y = v => T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  let grid = '';
+  for (let i=0;i<=3;i++) { const v = lo+(hi-lo)*i/3, y = Y(v).toFixed(1);
+    grid += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e3e7ef"/><text x="${L-6}" y="${(+y+4).toFixed(1)}" fill="#6b7280" font-size="11" text-anchor="end">${fmtN(v)}</text>`; }
+  const P = pts.map((p,i) => [X(i), Y(p.v)]);
+  const line = P.map((q,i) => `${i?'L':'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ');
+  const base = (H-B).toFixed(1);
+  const area = P.length>1 ? `${line} L${P[P.length-1][0].toFixed(1)} ${base} L${P[0][0].toFixed(1)} ${base} Z` : '';
   const bestI = vs.indexOf(hi0);
-  pts.forEach((p,i) => { const xx = Math.round(x(i)), yy = Math.round(y(p.v)), b = i===bestI;
-    s += `<rect x="${xx-(b?5:3)}" y="${yy-(b?5:3)}" width="${b?10:6}" height="${b?10:6}" fill="${b?'#f8d030':color}" stroke="#05060f" stroke-width="1"><title>${p.d}：${p.v}</title></rect>`; });
-  if (bestI >= 0) s += `<text x="${Math.min(W-R-20, Math.max(L+10, x(bestI)))}" y="${Math.max(12, y(hi0)-9)}" fill="#f8d030" font-size="10" text-anchor="middle">★${hi0}</text>`;
-  s += `<text x="${L}" y="${H-6}" fill="#a8b0e0" font-size="10">${pts[0].d.slice(5)}</text><text x="${W-R}" y="${H-6}" fill="#a8b0e0" font-size="10" text-anchor="end">${pts[pts.length-1].d.slice(5)}</text></svg>`;
-  return s;
+  let dots = '';
+  pts.forEach((p,i) => {
+    const x = P[i][0].toFixed(1), y = P[i][1].toFixed(1), s = p.d===selD;
+    dots += `<circle cx="${x}" cy="${y}" r="16" fill="transparent" data-act="pt" data-d="${p.d}"/>`
+      + `<circle cx="${x}" cy="${y}" r="${s?7:4.5}" fill="${s?'#111827':color}" stroke="#fff" stroke-width="2" pointer-events="none"/>`;
+  });
+  const star = P.length>1 ? `<text x="${P[bestI][0].toFixed(1)}" y="${Math.max(12,P[bestI][1]-10).toFixed(1)}" fill="#ca8a04" font-size="13" text-anchor="middle" pointer-events="none">★</text>` : '';
+  const xl = `<text x="${L}" y="${H-6}" fill="#6b7280" font-size="11">${SHORT(pts[0].d)}</text><text x="${W-R}" y="${H-6}" fill="#6b7280" font-size="11" text-anchor="end">${SHORT(pts[pts.length-1].d)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="趨勢圖">
+    <defs><linearGradient id="cf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    ${grid}${area ? `<path d="${area}" fill="url(#cf)"/>` : ''}
+    ${P.length>1 ? `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>` : ''}
+    ${dots}${star}${xl}</svg>`;
 }
-function curveWin() {
-  const accs = [...new Set(entries.filter(c=>c.category==='accessory').map(c=>c.exerciseName))].sort();
-  const opts = [...LIFTS.map(k=>['main:'+k, MAIN_LIFTS[k].label]), ...accs.map(n=>['acc:'+n, n])];
-  const { kind, metric, pts } = curveSeries();
-  const metrics = kind==='main' ? [['e1rm','推測極限'],['top','最重'],['vol','總傷害']] : [['top','最重'],['vol','總傷害']];
-  const color = metric==='vol' ? '#58d858' : '#78d8f8';
-  const last = pts[pts.length-1], prev = pts[pts.length-2];
-  const diff = last && prev ? round1(last.v - prev.v) : null;
-  return win('修煉曲線', `<select class="txt" id="curveSel">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===curveEx?' selected':''}>${esc(l)}</option>`).join('')}</select>
-    <div class="chips" style="justify-content:flex-start;margin:4px 0 8px">${metrics.map(([v,l])=>`<button data-m="${v}" class="${v===metric?'on':''}">${l}</button>`).join('')}</div>
-    ${pixelChart(pts, color)}
-    ${last ? `<div class="row" style="font-size:13px"><span class="dim">最近 ${last.d.slice(5)}</span><span>${last.v}${metric==='vol'?'':'kg'}${diff!=null?` <span class="${diff>0?'green':diff<0?'red':'dim'}">${diff>0?'+':''}${diff}</span>`:''}</span></div>` : ''}
-    <div class="dim" style="font-size:12px">共 ${pts.length} 次紀錄・金色方塊＝最佳・點日誌可修改數字</div>`);
+function barsSvg(items, color) {
+  const W=340, H=170, L=6, R=6, T=16, B=26;
+  const mx = Math.max(...items.map(i => i.v), 1), bw = (W-L-R)/items.length;
+  let s = '';
+  items.forEach((it,i) => {
+    const h = it.v/mx*(H-T-B), x = L+i*bw+bw*0.18, w = bw*0.64, y = H-B-h;
+    s += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,h).toFixed(1)}" rx="3" fill="${color}"/>`;
+    s += `<text x="${(x+w/2).toFixed(1)}" y="${H-8}" font-size="10" fill="#6b7280" text-anchor="middle">${it.label}</text>`;
+    if (it.v) s += `<text x="${(x+w/2).toFixed(1)}" y="${(y-4).toFixed(1)}" font-size="10" fill="#111827" text-anchor="middle">${fmtN(it.v)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
 }
-
-// ================= 情報 =================
-let intelLift = 'squat';
-function renderIntel() {
-  const today = todayStr(), from28 = addDays(today,-28), from56 = addDays(today,-56);
-  const first = entries.length ? entries.reduce((m,c)=>c.date<m?c.date:m, entries[0].date) : today;
-  const weeks = Math.min(4, Math.max(1, (daysBetween(first,today)+1)/7));
-  const rows = LIFTS.map(k => {
-    const tp = liftCards(k).filter(c=>c.date>from56).map(c=>({d:c.date,y:cardBestE1RM(c)})).filter(p=>p.y!=null).sort((a,b)=>a.d.localeCompare(b.d));
-    const sl = tp.length>=3 ? linSlope(tp.map(p=>({x:daysBetween(tp[0].d,p.d),y:p.y}))) : null;
-    let hard = 0, inol = 0;
-    liftCards(k).filter(c=>c.date>from28).forEach(c => { const r = refE1RM(k,c.date); c.rows.forEach(x => { hard += hardSets(x,r); inol += rowInol(x,r); }); });
-    const s = sl==null ? null : sl*7;
-    return `<tr><td>${sprite(k,22)}</td><td class="${s==null?'dim':s>0.2?'green':s<-0.2?'red':'gold'}">${s==null?'—':(s>0?'+':'')+s.toFixed(1)}</td>
-      <td>${hard?(hard/weeks).toFixed(1):'—'}</td><td>${inol?(inol/weeks).toFixed(2):'—'}</td></tr>`;
-  }).join('');
-  const vm = {}; entries.forEach(c => vm[c.date] = (vm[c.date]||0)+cardVolume(c));
-  const sum = (a,b) => Object.entries(vm).filter(([d])=>d>a&&d<=b).reduce((s,[,v])=>s+v,0);
-  const acute = sum(addDays(today,-7),today), chronic = sum(from28,today)/4, acwr = chronic ? acute/chronic : null;
-  const [fc, fl] = acwr==null ? ['dim','情報不足'] : acwr<0.8 ? ['blue','精力充沛・可加量'] : acwr<=1.3 ? ['green','狀態良好'] : acwr<=1.5 ? ['gold','略感疲憊・留意恢復'] : ['red','過勞！建議休息'];
-  const e1 = refE1RM(intelLift);
-  const book = e1 ? `<div class="scroll"><table class="tbl"><tr><th>次數</th>${[7,8,9].map(r=>`<th>@${r}</th>`).join('')}</tr>
-    ${[1,2,3,4,5,6,8].map(n=>`<tr><td>${n} 下</td>${[7,8,9].map(r=>`<td class="${r===8?'gold':''}">${roundTo(e1*pctFor(n,r)/100,2.5)}</td>`).join('')}</tr>`).join('')}</table></div>`
-    : '<div class="dim">還沒有這招的情報。記錄一組有 RPE 的頂組後解鎖。</div>';
-  $('screen').innerHTML = curveWin() +
-    win('成長情報', `<table class="tbl"><tr><th></th><th>成長/週</th><th>每週修煉</th><th>週刺激</th></tr>${rows}</table>
-      <div class="dim" style="font-size:12px;margin-top:6px">成長＝近 8 週 e1RM 斜率 kg・修煉＝有效組 6–15 為佳・刺激＝INOL 2–3 為佳</div>`) +
-    win('疲勞鑑定', `<div class="row"><span>急慢性負荷比</span><span class="${fc} big" style="font-size:22px">${acwr!=null?acwr.toFixed(2):'—'}</span></div>
-      <div class="row"><span class="${fc}">${fl}</span><span class="dim">7 天 ${fmtNum(acute)}</span></div>`) +
-    win('技能書', `<div class="cmds" style="grid-template-columns:repeat(3,1fr);margin-bottom:6px">${LIFTS.map(k=>`<button class="cmd${intelLift===k?' sel':''}" onclick="intelLift='${k}';SFX.cursor();renderIntel()">${MAIN_LIFTS[k].label}</button>`).join('')}</div>
-      <div class="row"><span>推測極限</span><span class="gold">${e1?round1(e1)+'kg':'—'}</span></div>${book}`);
-  $('curveSel').onchange = e => { curveEx = e.target.value; SFX.cursor(); renderIntel(); };
-  $('screen').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { curveMetric = b.dataset.m; SFX.cursor(); renderIntel(); });
-}
-
-// ================= 英雄榜 =================
-// Firestore 規則需加上：
-// match /leaderboard/{uid} { allow read: if request.auth != null; allow write: if request.auth != null && request.auth.uid == uid; }
-let boardRows = null, boardSort = 'total', boardSex = null, boardErr = '';
-function myBoardDoc() {
-  const lifts = {}; LIFTS.forEach(k => lifts[k] = refE1RM(k) ? round1(refE1RM(k)) : 0);
-  const total = round1(lifts.squat + lifts.bench + lifts.deadlift);
-  return { name: heroName().slice(0,16), sex: profile.sex, total, ...lifts, equip: profile.equip || {},
-    dots: total && profile.bodyweight && LIFTS.every(k=>lifts[k]) ? round1(dots(total, profile.bodyweight, profile.sex)) : 0,
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-}
-function syncBoard() {
-  if (!user) return;
-  const ref = db.collection('leaderboard').doc(user.uid);
-  (profile.joinBoard ? ref.set(myBoardDoc()) : ref.delete()).catch(() => {});
-}
-async function loadBoard() {
-  boardErr = '';
-  try {
-    const snap = await db.collection('leaderboard').orderBy('total','desc').limit(100).get();
-    boardRows = snap.docs.map(d => Object.assign({ uid:d.id }, d.data()));
-  } catch (e) { boardRows = []; boardErr = '讀取失敗：請確認 Firestore 規則已開放 leaderboard。'; }
-  if (screen === 'board') renderBoard();
-}
-function renderBoard() {
-  if (!user) {
-    $('screen').innerHTML = win('英雄榜', `<div class="msg" style="min-height:0">要登錄英雄榜，必須先以 Google 登入。</div>
-      <button class="cmd sel" onclick="login()">Google 登入</button>`);
-    return;
+function weeklyBars(fn) {
+  const today = getMonday(todayStr()), out = [];
+  for (let i=7;i>=0;i--) {
+    const ws = addDays(today,-7*i), we = addDays(ws,6);
+    let v = 0; entries.forEach(c => { if (c.date>=ws && c.date<=we) v += fn(c); });
+    out.push({ label:SHORT(ws), v });
   }
-  if (boardRows === null) { $('screen').innerHTML = win('英雄榜', '<div class="msg" style="min-height:0">正在召集各地的英雄……</div>'); loadBoard(); return; }
-  if (!boardSex) boardSex = profile.sex === 'female' ? 'female' : 'male';
-  const rows = [...boardRows].filter(r => (r.sex === 'female' ? 'female' : 'male') === boardSex && (r[boardSort]||0) > 0)
-    .sort((a,b) => (b[boardSort]||0) - (a[boardSort]||0));
-  const SORTS = [['total','總和'],['dots','DOTS'],['squat','深蹲'],['bench','臥推'],['deadlift','硬舉']];
-  const unit = boardSort === 'dots' ? '' : 'kg';
-  const medal = i => i===0 ? '<span class="gold">1</span>' : i===1 ? '<span style="color:#d8dce8">2</span>' : i===2 ? '<span style="color:#c88850">3</span>' : `<span class="dim">${i+1}</span>`;
-  $('screen').innerHTML =
-    win('登錄', `<div class="row"><span>英雄名</span><span>${esc(heroName())}</span></div>
-      <div class="cmds"><button class="cmd" onclick="openHeroName()">更改名字</button>
-      <button class="cmd${profile.joinBoard?' sel':''}" onclick="profile.joinBoard=!profile.joinBoard;save();syncBoard();boardRows=null;SFX.ok();renderBoard()">${profile.joinBoard?'已登錄・點此退出':'登錄英雄榜'}<small>公開名字與三項成績</small></button></div>`) +
-    win('英雄榜', `<div class="cmds" style="margin-bottom:6px">
-        <button class="cmd${boardSex==='male'?' sel':''}" onclick="boardSex='male';SFX.cursor();renderBoard()">♂ 男子組</button>
-        <button class="cmd${boardSex==='female'?' sel':''}" onclick="boardSex='female';SFX.cursor();renderBoard()">♀ 女子組</button></div>
-      <div class="chips" style="justify-content:flex-start;margin-bottom:8px">${SORTS.map(([k,l])=>`<button class="${boardSort===k?'on':''}" onclick="boardSort='${k}';SFX.cursor();renderBoard()">${l}</button>`).join('')}</div>
-      <div class="dim" style="font-size:12px;margin-bottom:4px">${boardSex==='female'?'女子組':'男子組'}・依${SORTS.find(s=>s[0]===boardSort)[1]}排序・共 ${rows.length} 位</div>
-      ${boardErr ? `<div class="red">${esc(boardErr)}</div>` : ''}
-      ${rows.length ? rows.map((r,i) => `<div class="board-row${r.uid===user.uid?' me':''}">
-        <span style="font-size:20px;text-align:center">${medal(i)}</span>${heroSprite(r.sex, r.total, 36, r.equip, jobKeyOf(r.squat||0, r.bench||0, r.deadlift||0, r.sex))}
-        <div><div>${esc(r.name||'無名勇者')}</div>
-          <div class="gold" style="font-size:12px">「${titleOf(r.total).name}」${(()=>{const ev=evaluate([r.squat,r.bench,r.deadlift], r.sex);return ev?`<span style="color:#78d8f8">${ev.job.name}</span>`:''})()}<span class="dim">　蹲${r.squat||'—'} 臥${r.bench||'—'} 硬${r.deadlift||'—'}</span></div></div>
-        <span class="gold" style="font-size:18px">${r[boardSort]}${unit}</span></div>`).join('')
-        : `<div class="dim">${boardSex==='female'?'女子組':'男子組'}還沒有英雄${boardSort!=='total'?'有這項紀錄':''}。成為第一個吧。</div>`}
-      <button class="cmd" onclick="boardRows=null;renderBoard()">重新整理</button>`);
+  return out;
 }
-function openHeroName() {
-  openModal(`<div class="win-t">英雄名</div><input class="txt" id="mHn" maxlength="16" value="${esc(heroName())}">
-    <div class="cmds" style="margin-top:8px"><button class="cmd sel" onclick="profile.heroName=$('mHn').value.trim();save();syncBoard();closeModal();boardRows=null;render()">決定</button><button class="cmd" onclick="closeModal()">取消</button></div>`);
+function trendHtml(pts) {
+  if (pts.length < 3) return `<span class="dim">紀錄滿 3 次後會顯示趨勢（目前 ${pts.length} 次）。</span>`;
+  const x0 = pts[0].d, sl = linSlope(pts.map(p => ({ x:daysBetween(x0,p.d), y:p.v })));
+  if (sl == null) return '';
+  const perW = sl*7, mean = pts.reduce((s,p) => s+p.v, 0)/pts.length, rel = perW/mean;
+  const word = rel>0.01 ? '<b class="ok">上升 ↑</b>' : rel<-0.01 ? '<b class="bad">下降 ↓</b>' : '<b class="dim">持平 →</b>';
+  return `${word}　每週約 <b class="num">${perW>=0?'+':''}${numFmt(perW)} ${U()}</b>
+    <div class="sm dim" style="margin-top:4px">依這段期間所有紀錄的直線斜率估算</div>`;
 }
+// 期間統計：組數、總量、平均 RPE、RPE≥8 的組數、平均 %1RM（以當時的估算 1RM 計算）
+function periodStats(k, from) {
+  let sets=0, vol=0, rpeSum=0, rpeN=0, hard=0, pctSum=0, pctN=0;
+  liftCards(k).filter(c => !from || c.date>=from).forEach(c => c.rows.forEach(r => {
+    sets += r.sets; vol += rowVolume(r);
+    if (r.rpe!=null) { rpeSum += r.rpe*r.sets; rpeN += r.sets; if (r.rpe>=8) hard += r.sets; }
+    const e = refE1RM(k, c.date); if (e) { pctSum += r.weight/e*100*r.sets; pctN += r.sets; }
+  }));
+  return { sets, vol, rpe: rpeN ? rpeSum/rpeN : null, hard, pct: pctN ? pctSum/pctN : null };
+}
+function fatigueHtml() {
+  const today = todayStr(), vm = {};
+  entries.forEach(c => { vm[c.date] = (vm[c.date]||0) + cardVolume(c); });
+  const sumR = (a,b) => Object.entries(vm).filter(([d]) => d>a && d<=b).reduce((s,[,v]) => s+v, 0);
+  const acute = sumR(addDays(today,-7), today), chronic = sumR(addDays(today,-28), today)/4, acwr = chronic ? acute/chronic : null;
+  const [fc, fl] = acwr==null ? ['dim','記錄幾週後會算出']
+    : acwr<0.8 ? ['acc','訓練量偏低，可適度加量']
+    : acwr<=1.3 ? ['ok','負荷平穩'] : acwr<=1.5 ? ['warn','負荷偏高，留意恢復'] : ['bad','負荷過高，考慮減量'];
+  return `<div class="row"><span>急慢性負荷比（ACWR）</span><b class="${fc}">${acwr!=null ? acwr.toFixed(2) : '—'}</b></div>
+    <div class="${fc} sm" style="margin-top:4px">${fl}</div>
+    <div class="sm dim" style="margin-top:6px">近 7 天總量 ÷ 近 4 週週平均。0.8–1.3 為常見的平穩區間，超過 1.5 風險較高。</div>`;
+}
+function renderData() {
+  const accs = accNames();
+  if (DS.cat==='accessory' && !accs.includes(DS.key)) { DS.cat='main'; DS.key='squat'; }
+  const isMain = DS.cat==='main';
+  if (!isMain && DS.metric==='e1rm') DS.metric = 'top';
+  const METRICS = isMain ? [['e1rm','估算 1RM'],['top','最重'],['vol','總量']] : [['top','最重'],['vol','總量']];
+  const RANGES = [[30,'1 個月'],[90,'3 個月'],[180,'6 個月'],[0,'全部']];
+  const all = series(DS.cat, DS.key, DS.metric);
+  const rangeFrom = DS.range ? addDays(todayStr(), -DS.range) : '';
+  const pts = all.filter(p => p.d>=rangeFrom);
+  const mLabel = METRICS.find(m => m[0]===DS.metric)[1], color = METRIC_COLOR[DS.metric];
+  const last = all[all.length-1], prev = all[all.length-2];
+  const best = all.reduce((b,p) => (!b || p.v>b.v) ? p : b, null);
+  const diff = last && prev ? round1(last.v-prev.v) : null;
+  const sel = pts.find(p => p.d===DS.selD) || pts[pts.length-1] || null, si = sel ? pts.indexOf(sel) : -1;
+  const sdiff = si>0 ? round1(pts[si].v - pts[si-1].v) : null;
+  const emptyMsg = DS.metric==='e1rm' && !all.length ? '估算 1RM 需要 10 下以內的紀錄（有 RPE 會更準）。' : '這段期間還沒有紀錄。';
+  const tot = curTotal(), bw = curBW();
+  const statRows = LIFTS.map(k => { const s = periodStats(k, rangeFrom); return `<tr><td>${LIFT_NAME[k]}</td><td>${s.sets}</td><td>${fw(s.vol)}</td><td>${s.rpe!=null ? numFmt(s.rpe) : '—'}</td><td>${s.hard}</td><td>${s.pct!=null ? Math.round(s.pct)+'%' : '—'}</td></tr>`; }).join('');
+  const pbRows = LIFTS.map(k => {
+    const e = allTimeBest(k), r1 = repBest(k,1), r3 = repBest(k,3), r5 = repBest(k,5);
+    return `<tr><td>${LIFT_NAME[k]}</td><td>${e ? fwNum(e.val) : '—'}</td><td>${r1 ? fwNum(r1.weight) : '—'}</td><td>${r3 ? fwNum(r3.weight) : '—'}</td><td>${r5 ? fwNum(r5.weight) : '—'}</td></tr>`;
+  }).join('');
+  const weekRangeLabel = DS.range ? `近 ${DS.range} 天` : '全部期間';
+  $('screen').innerHTML = `
+  <section class="card">
+    <div class="seg">${LIFTS.map(k => `<button class="${isMain && DS.key===k?'on':''}" data-act="dEx" data-cat="main" data-key="${k}">${LIFT_NAME[k]}</button>`).join('')}</div>
+    ${accs.length ? `<select class="txt" style="margin-top:6px" data-chg="dAcc"><option value="">輔助動作…</option>${accs.map(n => `<option value="${esc(n)}"${!isMain && DS.key===n?' selected':''}>${esc(n)}</option>`).join('')}</select>` : ''}
+  </section>
+  <section class="card"><h2>目前狀態 <small>依近 6 週最佳估算值</small></h2>
+    <div class="kpis">
+      <div class="kpi"><span>三項估算總和</span><b>${tot ? fwNum(tot) : '—'}<small> ${U()}</small></b></div>
+      <div class="kpi"><span>體重</span><b>${bw ? fwNum(bw) : '—'}<small> ${U()}</small></b><small>${bw ? '' : '到「工具」記錄體重'}</small></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi"><span>目前${mLabel}</span><b>${last ? numFmt(last.v) : '—'}<small> ${U()}</small></b><small>${last ? SHORT(last.d) : ''}</small></div>
+      <div class="kpi"><span>較上次</span><b class="${diff>0?'ok':diff<0?'bad':''}">${diff==null ? '—' : (diff>0?'+':'')+numFmt(diff)}<small> ${U()}</small></b><small>${prev ? '相比 '+SHORT(prev.d) : ''}</small></div>
+    </div>
+    <div class="seg" style="margin-top:12px">${METRICS.map(([v,l]) => `<button class="${DS.metric===v?'on':''}" data-act="dMetric" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="seg">${RANGES.map(([v,l]) => `<button class="${DS.range===v?'on':''}" data-act="dRange" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="chart">${pts.length ? chartSvg(pts, sel ? sel.d : null, color) : `<div class="empty">${emptyMsg}</div>`}</div>
+    <div class="chartinfo">${sel ? `<span class="dim">${LONG(sel.d)}</span><b class="num">${numFmt(sel.v)} ${U()}</b>${sdiff!=null ? `<span class="${sdiff>0?'ok':sdiff<0?'bad':'dim'} num">${sdiff>0?'+':''}${numFmt(sdiff)}</span>` : ''}` : ''}</div>
+    <div class="sm dim">點圖上的點可看該次數值　★＝期間最高</div>
+    <div style="margin-top:8px">${trendHtml(pts)}</div>
+  </section>
+  <section class="card"><h2>各動作訓練量 <small>${weekRangeLabel}</small></h2>
+    <table class="tbl"><tr><th>動作</th><th>組數</th><th>總量</th><th>平均 RPE</th><th>RPE≥8 組</th><th>平均 %1RM</th></tr>${statRows}</table>
+    <div class="sm dim" style="margin-top:6px">平均 %1RM ＝ 各組重量 ÷ 當時的估算 1RM，依組數加權。</div>
+  </section>
+  <section class="card"><h2>個人紀錄 <small>實際做過的重量</small></h2>
+    <table class="tbl"><tr><th>動作</th><th>估算 1RM</th><th>最重</th><th>3 下+</th><th>5 下+</th></tr>${pbRows}</table>
+  </section>
+  <section class="card"><h2>每週總量 <small>近 8 週（${U()}）</small></h2>
+    <div class="bars">${barsSvg(weeklyBars(c => toD(cardVolume(c))), '#2563eb')}</div>
+  </section>
+  <section class="card"><h2>每週組數 <small>近 8 週（所有動作）</small></h2>
+    <div class="bars">${barsSvg(weeklyBars(c => c.rows.reduce((s,r) => s+r.sets, 0)), '#7c3aed')}</div>
+  </section>
+  <section class="card"><h2>疲勞狀態</h2>${fatigueHtml()}</section>`;
+}
+
+// ================= 工具 =================
+function renderTools() {
+  const e1 = refE1RM(TC.lift) || TC.manual;
+  const pct = RPE_TABLE[TC.rpe][TC.reps-1];
+  const target = e1 ? roundInc(toD(e1) * pct/100) : null;
+  const tbl = [1,2,3,4,5,6,8,10];
+  const bwLog = [...(profile.bwLog||[])].sort((a,b) => b.date.localeCompare(a.date));
+  const cur = curBW();
+  $('screen').innerHTML = `
+  <section class="card"><h2>目標重量計算 <small>依估算 1RM 與 RPE 表</small></h2>
+    <div class="seg">${LIFTS.map(k => `<button class="${TC.lift===k?'on':''}" data-act="tcLift" data-k="${k}">${LIFT_NAME[k]}</button>`).join('')}</div>
+    ${refE1RM(TC.lift) ? `<div class="row" style="margin-top:6px"><span class="dim">估算 1RM</span><b>${fw(refE1RM(TC.lift))}</b></div>`
+      : `<div class="field" style="margin-top:6px"><div class="lbl">1RM<br><span class="sm">${U()}</span></div><input class="txt" type="number" inputmode="decimal" step="any" value="${TC.manual ? toD(TC.manual) : ''}" data-chg="tcManual" placeholder="尚無紀錄，手動輸入"></div>`}
+    <div class="field"><div class="lbl">次數</div><div class="chips">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-act="tcReps" data-v="${n}" class="${TC.reps===n?'on':''}">${n}</button>`).join('')}</div></div>
+    <div class="field"><div class="lbl">RPE</div><div class="chips">${[5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10].map(v => `<button data-act="tcRpe" data-v="${v}" class="${TC.rpe===v?'on':''}">${v}</button>`).join('')}</div></div>
+    ${target ? `<div style="text-align:center;margin-top:10px"><div class="sm dim">${TC.reps} 下 @ RPE ${TC.rpe}　約為估算 1RM 的 ${pct}%</div>
+      <div style="font-size:32px;font-weight:700" class="num acc">${numFmt(target)} <span style="font-size:16px">${U()}</span></div>
+      <div class="sm dim">已四捨五入到最小增量（${incr()} ${U()}）</div></div>` : '<div class="empty">請先記錄該動作或輸入 1RM</div>'}
+    ${e1 ? `<div class="sm dim" style="margin:10px 0 4px">次數 × RPE 對照（重量 ${U()}）</div>
+      <table class="tbl"><tr><th>次數</th>${[6,7,8,9,10].map(r => `<th>RPE ${r}</th>`).join('')}</tr>
+      ${tbl.map(n => `<tr><td>${n} 下</td>${[6,7,8,9,10].map(r => `<td class="${r===TC.rpe&&n===TC.reps?'hl':''}">${numFmt(roundInc(toD(e1)*RPE_TABLE[r][n-1]/100))}</td>`).join('')}</tr>`).join('')}</table>` : ''}
+  </section>
+  <section class="card"><h2>體重紀錄 <small>${cur ? '目前 '+fw(cur) : '尚未記錄'}</small></h2>
+    <div class="datebar" style="margin:0 0 8px"><input class="txt" id="bwIn" type="number" inputmode="decimal" step="0.1" placeholder="今天的體重（${U()}）" style="flex:1">
+      <button class="btn sm" style="min-height:42px;width:auto;margin:0;padding:0 16px" data-act="bwAdd">記錄</button></div>
+    ${bwLog.length ? bwLog.slice(0,10).map(b => `<div class="row"><span>${LONG(b.date)}</span><span style="display:flex;gap:10px;align-items:center"><b>${fw(b.kg)}</b><button class="btn sm ghost" data-act="bwDel" data-id="${b.id}">刪除</button></span></div>`).join('')
+      : '<div class="empty">還沒有體重紀錄。</div>'}
+  </section>
+  <section class="card"><h2>計算說明</h2>
+    <div class="sm dim" style="line-height:1.7">· 估算 1RM：有 RPE 依 RPE 表換算（RPE 5–10）；沒有 RPE 用 Epley 公式。只用 10 下以內的組。<br>· RPE 5、5.5 的數值由 RPE 6、6.5 線性外推，準確度低於 6 以上。<br>· 目標重量 ＝ 估算 1RM × RPE 表百分比，並四捨五入到最小增量。</div>
+  </section>`;
+}
+
+// ================= 設定 =================
+function renderSettings() {
+  $('screen').innerHTML = `
+  <section class="card"><h2>基本資料</h2>
+    <div class="field"><div class="lbl">單位</div><div class="seg"><button class="${U()==='kg'?'on':''}" data-act="setUnit" data-v="kg">公斤 kg</button><button class="${U()==='lb'?'on':''}" data-act="setUnit" data-v="lb">磅 lb</button></div></div>
+  </section>
+  <section class="card"><h2>帳號與同步 <small>${esc(syncText)}</small></h2>
+    <div class="sm dim" style="margin-bottom:8px">登入後資料會同步到雲端，換手機也能看到。未登入時只存在這台裝置。</div>
+    ${user ? `<div class="sm" style="margin-bottom:6px">${esc(user.email||'已登入')}</div><button class="btn dan" data-act="logout">登出</button>`
+      : '<button class="btn" data-act="login">以 Google 登入</button>'}
+  </section>
+  <section class="card"><h2>資料</h2>
+    <button class="btn sec" data-act="exportCsv">匯出 CSV（所有訓練紀錄）</button>
+  </section>`;
+}
+function exportCsv() {
+  const rows = [['date','type','exercise','weight_kg','reps','sets','rpe']];
+  [...entries].sort((a,b) => a.date.localeCompare(b.date)).forEach(c => {
+    const name = c.category==='main' ? LIFT_NAME[c.lift] : c.exerciseName;
+    c.rows.forEach(r => rows.push([c.date, c.category, `"${String(name).replace(/"/g,'""')}"`, r.weight, r.reps, r.sets, r.rpe ?? '']));
+  });
+  const blob = new Blob(['\ufeff' + rows.map(r => r.join(',')).join('\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `training-${todayStr()}.csv`; a.click();
+}
+
+// ================= 事件 =================
+const ACT = {
+  tab: el => { screen = el.dataset.v; render(); window.scrollTo(0,0); },
+  setScreen: () => { screen = screen==='set' ? 'rec' : 'set'; render(); window.scrollTo(0,0); },
+  // 記錄
+  dd: el => { recDate = addDays(recDate, +el.dataset.n); render(); },
+  today: () => { recDate = todayStr(); render(); },
+  setEx: el => setEx(el.dataset.cat, el.dataset.key),
+  pickAcc: () => pickAccSheet(),
+  pickName: el => { closeModal(); setEx('accessory', el.dataset.key); },
+  newAcc: () => { const v = ($('newAcc').value||'').trim(); if (!v) return toast('請輸入名稱'); closeModal(); setEx('accessory', v); },
+  sw: el => { DR.w = Math.max(0, round1((+DR.w||0) + +el.dataset.n)); render(); },
+  sr: el => { DR.reps = Math.max(0, Math.min(999, Math.round((+DR.reps||0) + +el.dataset.n))); render(); },
+  ss: el => { DR.sets = Math.max(1, Math.min(20, Math.round((+DR.sets||1) + +el.dataset.n))); render(); },
+  rpe: el => { DR.rpe = el.dataset.v; render(); },
+  rec: () => recordSet(),
+  prev: () => applyPrev(),
+  edit: el => openEdit(el.dataset.c, el.dataset.r),
+  edStep: el => { readEd(); const n = +el.dataset.n, k = el.dataset.k;
+    if (k==='w') ED.w = Math.max(0, round1(ED.w+n));
+    if (k==='reps') ED.reps = Math.max(0, ED.reps+n);
+    if (k==='sets') ED.sets = Math.max(1, ED.sets+n);
+    drawEdit(); },
+  edRpe: el => { readEd(); ED.rpe = el.dataset.v; drawEdit(); },
+  saveEdit: el => {
+    readEd();
+    const c = entries.find(x => x.id===ED.cid), r = c && c.rows.find(x => x.id===ED.rid); if (!r) return closeModal();
+    r.weight = toKg(ED.w); r.reps = ED.reps; r.sets = ED.sets;
+    r.rpe = ED.rpe==='' || ED.rpe==null ? null : parseFloat(ED.rpe);
+    if (ED.date!==c.date) moveRows(c, el.dataset.all ? c.rows.map(x => x.id) : [ED.rid], ED.date);
+    save(); closeModal(); toast('已修改'); render();
+  },
+  delEdit: () => {
+    const c = entries.find(x => x.id===ED.cid); if (!c || !confirm('確定刪除這一組？')) return;
+    c.rows = c.rows.filter(x => x.id!==ED.rid);
+    if (!c.rows.length) entries = entries.filter(x => x!==c);
+    save(); closeModal(); toast('已刪除'); render();
+  },
+  closeModal: () => closeModal(),
+  // 日誌
+  mon: el => {
+    const [y,m] = LG.ym.split('-').map(Number), d = new Date(y, m-1+(+el.dataset.n), 1);
+    LG.ym = `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+    if (!LG.sel.startsWith(LG.ym)) LG.sel = `${LG.ym}-01`;
+    render();
+  },
+  pickDay: el => { LG.sel = el.dataset.d; render(); },
+  recHere: () => { recDate = LG.sel; screen = 'rec'; render(); window.scrollTo(0,0); },
+  moveDay: () => {
+    const n = entries.filter(c => c.date===LG.sel).length;
+    openModal(`<h2>整天移到其他日期</h2>
+      <div class="sm dim" style="margin-bottom:10px">${dayLabel(LG.sel)} 的 ${n} 個動作會一起移過去，同日同動作會併入既有紀錄。</div>
+      <div class="field"><div class="lbl">新日期</div><input class="txt" id="mvDate" type="date" value="${LG.sel}"></div>
+      <button class="btn" data-act="moveDayOk">移動</button>
+      <button class="btn ghost" data-act="closeModal">取消</button>`);
+  },
+  moveDayOk: () => {
+    const nd = $('mvDate').value;
+    if (!nd || nd===LG.sel) return closeModal();
+    entries.filter(c => c.date===LG.sel).forEach(c => moveRows(c, c.rows.map(r => r.id), nd));
+    LG.sel = nd; LG.ym = nd.slice(0,7);
+    save(); closeModal(); toast(`已移到 ${LONG(nd)}`); render();
+  },
+  editBlock: el => { EB_ID = el.dataset.id || null; drawBlock(); },
+  bw: el => { const i = $('bW'); i.value = Math.max(1, Math.min(26, (parseInt(i.value)||4) + +el.dataset.n)); },
+  saveBlock: () => {
+    const c = { id:EB_ID || uid(), type:$('bT').value, name:$('bN').value.trim(), start:$('bS').value, weeks:parseInt($('bW').value) };
+    if (!c.start || !(c.weeks>=1 && c.weeks<=26)) { $('bE').textContent = '請填開始日與 1–26 週'; return; }
+    const clash = blocks.find(b => b.id!==c.id && c.start<=blockEnd(b) && blockEnd(c)>=b.start);
+    if (clash) { $('bE').textContent = `和「${blockLabel(clash)}」重疊`; return; }
+    if (EB_ID) Object.assign(blocks.find(b => b.id===EB_ID), c); else blocks.push(c);
+    save(); closeModal(); render();
+  },
+  delBlock: () => { if (!confirm('刪除此週期？')) return; blocks = blocks.filter(x => x.id!==EB_ID); save(); closeModal(); render(); },
+  // 數據
+  dEx: el => { DS.cat = el.dataset.cat; DS.key = el.dataset.key; DS.selD = null; render(); },
+  dMetric: el => { DS.metric = el.dataset.v; DS.selD = null; render(); },
+  dRange: el => { DS.range = +el.dataset.v; DS.selD = null; render(); },
+  pt: el => { DS.selD = el.dataset.d; render(); },
+  // 工具
+  tcLift: el => { TC.lift = el.dataset.k; render(); },
+  tcReps: el => { TC.reps = +el.dataset.v; render(); },
+  tcRpe: el => { TC.rpe = +el.dataset.v; render(); },
+  bwAdd: () => {
+    const v = parseFloat($('bwIn').value); if (!(v>0)) return toast('請輸入體重');
+    profile.bwLog = (profile.bwLog||[]).filter(b => b.date!==todayStr());
+    profile.bwLog.push({ id:uid(), date:todayStr(), kg:toKg(v) });
+    save(); render(); toast('已記錄體重');
+  },
+  bwDel: el => { profile.bwLog = profile.bwLog.filter(b => b.id!==el.dataset.id); save(); render(); },
+  // 設定
+  setUnit: el => { const kg = toKg(+DR.w||0); profile.unit = el.dataset.v; DR.w = toD(kg); save(); render(); },
+  login: () => login(),
+  logout: () => auth.signOut(),
+  exportCsv: () => exportCsv(),
+};
+const INP = {
+  iW: v => { DR.w = Math.max(0, parseFloat(v) || 0); },
+  iR: v => { DR.reps = Math.max(0, Math.min(999, parseInt(v) || 0)); },
+  iS: v => { DR.sets = Math.max(1, Math.min(20, parseInt(v) || 1)); },
+};
+const CHG = {
+  recDate: t => { if (t.value) { recDate = t.value; render(); } },
+  edDate: () => { readEd(); drawEdit(); },
+  dAcc: t => { if (!t.value) return; DS.cat = 'accessory'; DS.key = t.value; if (DS.metric==='e1rm') DS.metric = 'top'; DS.selD = null; render(); },
+  tcManual: t => { TC.manual = t.value===''?null:toKg(parseFloat(t.value)); render(); },
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const fn = ACT[el.dataset.act]; if (fn) fn(el, e);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (INP[t.id]) { INP[t.id](t.value); updRecSub(); }
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset.chg; if (k && CHG[k]) CHG[k](e.target);
+});
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('modal').hidden) closeModal(); });
 
 // ================= 啟動 =================
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 loadLocal();
 render();
 </script>
