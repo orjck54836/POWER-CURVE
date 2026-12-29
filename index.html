@@ -9,7 +9,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--line:#e3e7ef;--text:#111827;--dim:#6b7280;--acc:#2563eb;--ok:#15803d;--bad:#dc2626;--warn:#b45309;--soft:#eff6ff}
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC','PingFang TC','Hiragino Sans',system-ui,sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
 body{padding:0 0 calc(78px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;color:inherit}
@@ -35,7 +35,7 @@ button:disabled{opacity:.4;cursor:default}
 .datebar{display:flex;gap:6px;align-items:center;margin-top:4px}
 .btn-ic{width:42px;height:44px;border-radius:11px;background:#fff;border:1px solid var(--line);font-size:14px}
 .datefield{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px;height:44px;padding:0 12px;background:#fff;border:1px solid var(--line);border-radius:11px;font-weight:700}
-.datefield input{border:none;background:none;color:var(--dim);font-size:13px;max-width:140px;font-weight:400}
+.datefield input{border:none;background:none;color:var(--dim);font-size:16px;max-width:140px;font-weight:400}
 .seg{display:flex;background:#e6eaf2;border-radius:11px;padding:3px;gap:3px}
 .seg button{flex:1;min-width:0;border:none;background:none;border-radius:8px;padding:8px 2px;color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg button.on{background:#fff;color:var(--text);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
@@ -332,6 +332,12 @@ function setEx(cat, key) {
   if (lr) { DR.w = toD(lr.weight); DR.reps = lr.reps; DR.rpe = lr.rpe==null ? '' : String(lr.rpe); }
   DR.sets = 1;
   render();
+}
+function syncRec() {
+  if (!$('iW')) return render();
+  $('iW').value = DR.w; $('iR').value = DR.reps; $('iS').value = DR.sets;
+  document.querySelectorAll('[data-act="rpe"]').forEach(b => b.classList.toggle('on', b.dataset.v===String(DR.rpe)));
+  updRecSub();
 }
 function updRecSub() {
   const b = $('btnRec'); if (!b) return;
@@ -727,10 +733,10 @@ const ACT = {
   pickAcc: () => pickAccSheet(),
   pickName: el => { closeModal(); setEx('accessory', el.dataset.key); },
   newAcc: () => { const v = ($('newAcc').value||'').trim(); if (!v) return toast('請輸入名稱'); closeModal(); setEx('accessory', v); },
-  sw: el => { DR.w = Math.max(0, round1((+DR.w||0) + +el.dataset.n)); render(); },
-  sr: el => { DR.reps = Math.max(0, Math.min(999, Math.round((+DR.reps||0) + +el.dataset.n))); render(); },
-  ss: el => { DR.sets = Math.max(1, Math.min(20, Math.round((+DR.sets||1) + +el.dataset.n))); render(); },
-  rpe: el => { DR.rpe = el.dataset.v; render(); },
+  sw: el => { DR.w = Math.max(0, round1((+DR.w||0) + +el.dataset.n)); syncRec(); },
+  sr: el => { DR.reps = Math.max(0, Math.min(999, Math.round((+DR.reps||0) + +el.dataset.n))); syncRec(); },
+  ss: el => { DR.sets = Math.max(1, Math.min(20, Math.round((+DR.sets||1) + +el.dataset.n))); syncRec(); },
+  rpe: el => { DR.rpe = el.dataset.v; syncRec(); },
   rec: () => recordSet(),
   prev: () => applyPrev(),
   edit: el => openEdit(el.dataset.c, el.dataset.r),
@@ -738,8 +744,9 @@ const ACT = {
     if (k==='w') ED.w = Math.max(0, round1(ED.w+n));
     if (k==='reps') ED.reps = Math.max(0, ED.reps+n);
     if (k==='sets') ED.sets = Math.max(1, ED.sets+n);
-    drawEdit(); },
-  edRpe: el => { readEd(); ED.rpe = el.dataset.v; drawEdit(); },
+    $('edW').value = ED.w; $('edR').value = ED.reps; $('edS').value = ED.sets; },
+  edRpe: el => { readEd(); ED.rpe = el.dataset.v;
+    document.querySelectorAll('[data-act="edRpe"]').forEach(b => b.classList.toggle('on', b.dataset.v===String(ED.rpe))); },
   saveEdit: el => {
     readEd();
     const c = entries.find(x => x.id===ED.cid), r = c && c.rows.find(x => x.id===ED.rid); if (!r) return closeModal();
